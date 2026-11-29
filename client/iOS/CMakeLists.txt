@@ -307,9 +307,10 @@ set_source_files_properties(${RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Res
 set_source_files_properties(
   ${IOS_CLIENT_RESOURCES_ABOUT_PAGE} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/about_page"
 )
-set_source_files_properties(${IOS_CLIENT_RESOURCES_LOCALE} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/en.lproj")
+# Xcode already copies files that live in an .lproj folder into that .lproj of the bundle,
+# so a subfolder here would nest them (en.lproj/en.lproj/...)
 set_source_files_properties(
-  ${IOS_CLIENT_RESOURCES_LOCALE_ZH} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/zh-Hant.lproj"
+  ${IOS_CLIENT_RESOURCES_LOCALE} ${IOS_CLIENT_RESOURCES_LOCALE_ZH} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources"
 )
 
 string(TIMESTAMP VERSION_YEAR "%Y")
