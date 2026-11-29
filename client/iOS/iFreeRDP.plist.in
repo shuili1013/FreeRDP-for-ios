@@ -31,6 +31,8 @@
 	<string>@MACOSX_BUNDLE_BUNDLE_VERSION@</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>使用 Face ID 解鎖已儲存的遠端桌面帳號密碼。</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

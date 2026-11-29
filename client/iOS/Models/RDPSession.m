@@ -17,6 +17,7 @@
 #import "TSXTypes.h"
 #import "Bookmark.h"
 #import "ConnectionParams.h"
+#import <freerdp/error.h>
 
 NSString *TSXSessionDidDisconnectNotification = @"TSXSessionDidDisconnect";
 NSString *TSXSessionDidFailToConnectNotification = @"TSXSessionDidFailToConnect";
@@ -473,6 +474,27 @@ out_free:
 	UIGraphicsEndImageContext();
 	CGImageRelease(cgImage);
 	return viewImage;
+}
+
+- (BOOL)lastErrorIsAuthenticationFailure
+{
+	if (!_freerdp || !_freerdp->context)
+		return NO;
+
+	switch (freerdp_get_last_error(_freerdp->context))
+	{
+		case FREERDP_ERROR_AUTHENTICATION_FAILED:
+		case FREERDP_ERROR_CONNECT_LOGON_FAILURE:
+		case FREERDP_ERROR_CONNECT_WRONG_PASSWORD:
+		case FREERDP_ERROR_CONNECT_NO_OR_MISSING_CREDENTIALS:
+		case FREERDP_ERROR_CONNECT_PASSWORD_EXPIRED:
+		case FREERDP_ERROR_CONNECT_ACCOUNT_DISABLED:
+		case FREERDP_ERROR_CONNECT_ACCOUNT_RESTRICTION:
+		case FREERDP_ERROR_CONNECT_ACCOUNT_LOCKED_OUT:
+			return YES;
+		default:
+			return NO;
+	}
 }
 
 - (rdpSettings *)getSessionParams

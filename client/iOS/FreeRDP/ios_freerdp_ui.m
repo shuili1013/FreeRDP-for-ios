@@ -58,6 +58,21 @@ BOOL ios_ui_authenticate_ex(freerdp *instance, char **username, char **password,
 	                                 @"domain", [NSString stringWithUTF8String:target],
 	                                 @"hostname", // used for the auth prompt message; not changed
 	                                 nil];
+	switch (reason)
+	{
+		case AUTH_SMARTCARD_PIN:
+		case AUTH_FIDO_PIN:
+			[params setObject:@YES forKey:@"isPin"];
+			break;
+		case GW_AUTH_HTTP:
+		case GW_AUTH_RDG:
+		case GW_AUTH_RPC:
+			[params setObject:[NSString stringWithFormat:@"gw:%s", target] forKey:@"vaultKey"];
+			break;
+		default:
+			[params setObject:[NSString stringWithFormat:@"rdp:%s", target] forKey:@"vaultKey"];
+			break;
+	}
 	// request auth UI
 	[mfi->session performSelectorOnMainThread:@selector(sessionRequestsAuthenticationWithParams:)
 	                               withObject:params

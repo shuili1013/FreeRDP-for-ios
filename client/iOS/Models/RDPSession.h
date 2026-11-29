@@ -128,6 +128,9 @@ extern NSString *TSXSessionDidFailToConnectNotification;
 // returns the session's current parameters
 - (rdpSettings *)getSessionParams;
 
+// YES if the last connection attempt failed because the server rejected the credentials
+- (BOOL)lastErrorIsAuthenticationFailure;
+
 // returns the session's name (usually the label of the bookmark the session was created with)
 - (NSString *)sessionName;
 

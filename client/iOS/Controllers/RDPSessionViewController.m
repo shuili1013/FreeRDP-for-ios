@@ -18,6 +18,9 @@
 #import "Utils.h"
 #import "Toast+UIView.h"
 #import "ConnectionParams.h"
+#import "iFreeRDP-Swift.h"
+
+static char kConnectingHostKey;
 
 #define TOOLBAR_HEIGHT 44
 #define KEYBOARD_CURSOR_MARGIN 44.0
@@ -460,22 +463,25 @@
 {
 	[self hideConnectingView];
 
+	// the server rejected saved credentials: forget them so the next attempt asks again
+	if ([session lastErrorIsAuthenticationFailure])
+		[RDPCredentialVault forgetLastUsed];
+	else
+		[RDPCredentialVault setLastUsedKey:nil];
+
 	// return to bookmark list
 	[[self navigationController] popViewControllerAnimated:YES];
 }
 
 - (void)sessionWillConnect:(RDPSession *)session
 {
-	[self showConnectingViewWithText:NSLocalizedString(@"Connecting",
-	                                                   @"Connecting progress view - label")];
+	[self showConnectingViewWithText:@"連線中…"];
 }
 
 - (void)sessionWillReconnect:(RDPSession *)session
 {
 	(void)session;
-	[self showConnectingViewWithText:NSLocalizedString(
-	                                     @"Reconnecting",
-	                                     @"Connecting progress view - reconnect label")];
+	[self showConnectingViewWithText:@"重新連線中…"];
 }
 
 - (void)sessionDidReconnect:(RDPSession *)session
@@ -679,65 +685,73 @@
 
 - (void)session:(RDPSession *)session requestsAuthenticationWithParams:(NSMutableDictionary *)params
 {
-	// custom view --> stock UIAlertController
-	__block UIAlertController *alert = [UIAlertController
-	    alertControllerWithTitle:NSLocalizedString(@"Credentials", @"Credentials title")
-	                     message:NSLocalizedString(@"Please provide the missing user information.",
-	                                               @"Credentials input view message")
-	              preferredStyle:UIAlertControllerStyleAlert];
+	NSString *vaultKey = [params objectForKey:@"vaultKey"];
+	BOOL isPin = [[params objectForKey:@"isPin"] boolValue];
+	BOOL hasSaved = vaultKey && [RDPCredentialVault hasCredentialsForKey:vaultKey];
+	__block RDPSessionViewController *blockSelf = self; // MRC: do not retain
 
-	// username input field
-	[alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-		[textField
-		    setPlaceholder:NSLocalizedString(@"Username", @"Credentials Input Username hint")];
-		[textField setText:[params valueForKey:@"username"]];
-		[textField setAutocapitalizationType:UITextAutocapitalizationTypeNone];
-		[textField setAutocorrectionType:UITextAutocorrectionTypeNo];
-	}];
+	void (^finish)(BOOL) = [[^(BOOL ok) {
+		[params setValue:[NSNumber numberWithBool:ok] forKey:@"result"];
+		[[session uiRequestCompleted] signal];
+	} copy] autorelease];
 
-	// password input field
-	[alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-		[textField
-		    setPlaceholder:NSLocalizedString(@"Password", @"Credentials Input Password hint")];
-		[textField setText:[params valueForKey:@"password"]];
-		[textField setSecureTextEntry:YES];
-	}];
+	void (^showPrompt)(void) = [[^{
+		[RDPModernUI
+		    presentCredentialsPromptFrom:blockSelf
+		                            host:[params valueForKey:@"hostname"]
+		                        username:[params valueForKey:@"username"]
+		                        password:[params valueForKey:@"password"]
+		                          domain:[params valueForKey:@"domain"]
+		                           isPin:isPin
+		                     canRemember:(vaultKey != nil)
+		                        remember:YES
+		                      completion:^(BOOL ok, NSString *username, NSString *password,
+		                                   NSString *domain, BOOL remember) {
+			                      if (ok)
+			                      {
+				                      [params setValue:username forKey:@"username"];
+				                      [params setValue:password forKey:@"password"];
+				                      [params setValue:domain forKey:@"domain"];
 
-	// domain input field
-	[alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
-		[textField setPlaceholder:NSLocalizedString(@"Domain", @"Credentials Input Domain hint")];
-		[textField setText:[params valueForKey:@"domain"]];
-		[textField setAutocapitalizationType:UITextAutocapitalizationTypeNone];
-		[textField setAutocorrectionType:UITextAutocorrectionTypeNo];
-	}];
+				                      [RDPCredentialVault setLastUsedKey:nil];
+				                      if (vaultKey && remember &&
+				                          [RDPCredentialVault saveUsername:username
+				                                                  password:password
+				                                                    domain:domain
+				                                                    forKey:vaultKey])
+					                      [RDPCredentialVault setLastUsedKey:vaultKey];
+				                      else if (vaultKey && !remember)
+					                      [RDPCredentialVault deleteCredentialsForKey:vaultKey];
+			                      }
+			                      finish(ok);
+		                      }];
+	} copy] autorelease];
 
-	// cancel btn
-	UIAlertAction *cancelAction =
-	    [UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", @"Cancel Button")
-	                             style:UIAlertActionStyleCancel
-	                           handler:^(UIAlertAction *action) {
-		                           [params setValue:[NSNumber numberWithBool:NO] forKey:@"result"];
-		                           [[session uiRequestCompleted] signal];
-	                           }];
-	[alert addAction:cancelAction];
+	if (!hasSaved)
+	{
+		showPrompt();
+		return;
+	}
 
-	// login btn
-	UIAlertAction *loginAction = [UIAlertAction
-	    actionWithTitle:NSLocalizedString(@"Login", @"Login Button")
-	              style:UIAlertActionStyleDefault
-	            handler:^(UIAlertAction *action) {
-		            NSArray *fields = [alert textFields];
-		            [params setValue:[[fields objectAtIndex:0] text] forKey:@"username"];
-		            [params setValue:[[fields objectAtIndex:1] text] forKey:@"password"];
-		            [params setValue:[[fields objectAtIndex:2] text] forKey:@"domain"];
-		            [params setValue:[NSNumber numberWithBool:YES] forKey:@"result"];
-		            [[session uiRequestCompleted] signal];
-	            }];
-	[alert addAction:loginAction];
-
-	[alert setPreferredAction:loginAction];
-
-	[self presentViewController:alert animated:YES completion:nil];
+	NSString *reason = [NSString stringWithFormat:@"登入 %@", [params valueForKey:@"hostname"]];
+	[RDPCredentialVault loadCredentialsForKey:vaultKey
+	                                   reason:reason
+	                               completion:^(NSDictionary *creds) {
+		                               if (!creds)
+		                               {
+			                               // cancelled or failed: fall back to typing them in
+			                               showPrompt();
+			                               return;
+		                               }
+		                               NSString *u = [creds objectForKey:@"username"];
+		                               NSString *p = [creds objectForKey:@"password"];
+		                               NSString *d = [creds objectForKey:@"domain"];
+		                               [params setValue:(u ? u : @"") forKey:@"username"];
+		                               [params setValue:(p ? p : @"") forKey:@"password"];
+		                               [params setValue:(d ? d : @"") forKey:@"domain"];
+		                               [RDPCredentialVault setLastUsedKey:vaultKey];
+		                               finish(YES);
+	                               }];
 }
 
 - (void)session:(RDPSession *)session verifyCertificateWithParams:(NSMutableDictionary *)params
@@ -1213,33 +1227,32 @@
 {
 	[self hideConnectingView];
 
-	// load connecting view
-	[[NSBundle mainBundle] loadNibNamed:@"RDPConnectingView" owner:self options:nil];
-
-	// set strings
-	[_lbl_connecting setText:text];
-	[_cancel_connect_button setTitle:NSLocalizedString(@"Cancel", @"Cancel Button")
-	                        forState:UIControlStateNormal];
-
-	// center view and give it round corners
-	[_connecting_view setCenter:[[self view] center]];
-	[[_connecting_view layer] setCornerRadius:10];
-
-	// display connecting view and start indicator
-	[[self view] addSubview:_connecting_view];
-	[_connecting_indicator_view startAnimating];
+	__block RDPSessionViewController *blockSelf = self; // MRC: do not retain
+	UIViewController *host =
+	    [RDPModernUI makeConnectingControllerWithTitle:text
+	                                          subtitle:[_session sessionName]
+	                                            cancel:^{
+		                                            [blockSelf cancelButtonPressed:nil];
+	                                            }];
+	[self addChildViewController:host];
+	[[host view] setFrame:[[self view] bounds]];
+	[[host view]
+	    setAutoresizingMask:UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight];
+	[[self view] addSubview:[host view]];
+	[host didMoveToParentViewController:self];
+	objc_setAssociatedObject(self, &kConnectingHostKey, host, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)hideConnectingView
 {
-	if (!_connecting_view)
+	UIViewController *host = objc_getAssociatedObject(self, &kConnectingHostKey);
+	if (!host)
 		return;
 
-	// remove and release connecting view
-	[_connecting_indicator_view stopAnimating];
-	[_connecting_view removeFromSuperview];
-	[_connecting_view autorelease];
-	_connecting_view = nil;
+	[host willMoveToParentViewController:nil];
+	[[host view] removeFromSuperview];
+	[host removeFromParentViewController];
+	objc_setAssociatedObject(self, &kConnectingHostKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)endBackgroundTask

@@ -26,6 +26,8 @@ if(NOT FREERDP_DEFAULT_PROJECT_VERSION)
 endif()
 
 project(iFreeRDP VERSION ${FREERDP_DEFAULT_PROJECT_VERSION})
+enable_language(Swift)
+set(CMAKE_Swift_LANGUAGE_VERSION 5.0)
 
 message("project ${PROJECT_NAME} is using version ${PROJECT_VERSION}")
 
@@ -184,6 +186,10 @@ set(SRCS
     Views/SessionTableCell.m
 )
 
+# SwiftUI user interface
+set(IOS_CLIENT_SWIFT_SRCS Swift/CredentialVault.swift Swift/SessionPrompts.swift)
+list(APPEND SRCS ${IOS_CLIENT_SWIFT_SRCS})
+
 # add resources
 set(IOS_CLIENT_RESOURCES_XIBS Resources/BookmarkListView.xib Resources/MainWindow.xib Resources/RDPConnectingView.xib
                               Resources/RDPSessionView.xib Resources/SessionTableViewCell.xib
@@ -243,6 +249,7 @@ source_group(Controllers FILES ${IOS_CLIENT_CONTROLLERS_SRCS} ${IOS_CLIENT_CONTR
 source_group(FreeRDP FILES ${IOS_CLIENT_FREERDP_SRCS} ${IOS_CLIENT_FREERDP_HDRS})
 source_group(Misc FILES ${IOS_CLIENT_MISC_SRCS} ${IOS_CLIENT_MISC_HDRS})
 source_group(Models FILES ${IOS_CLIENT_MODELS_SRCS} ${IOS_CLIENT_MODELS_HDRS})
+source_group(Swift FILES ${IOS_CLIENT_SWIFT_SRCS})
 source_group(Views FILES ${IOS_CLIENT_RESOURCES_XIBS} ${IOS_CLIENT_VIEWS_SRCS} ${IOS_CLIENT_VIEWS_HDRS})
 source_group(
   Resources FILES ${IOS_CLIENT_RESOURCES_PNGS} ${IOS_CLIENT_RESOURCES_LOCALE} ${IOS_CLIENT_RESOURCES_ABOUT_PAGE}
@@ -346,8 +353,14 @@ set_target_properties(
              BUILD_RPATH "@executable_path/Frameworks"
              INSTALL_RPATH "@executable_path/Frameworks"
              XCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY ON
+             XCODE_ATTRIBUTE_CLANG_ENABLE_MODULES YES
+             XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC NO
+             XCODE_ATTRIBUTE_SWIFT_OBJC_INTERFACE_HEADER_NAME "iFreeRDP-Swift.h"
+             XCODE_ATTRIBUTE_SWIFT_OBJC_BRIDGING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/Swift/iFreeRDP-Bridging-Header.h"
+             XCODE_ATTRIBUTE_SWIFT_VERSION "5.0"
+             XCODE_ATTRIBUTE_PRODUCT_MODULE_NAME "iFreeRDP"
 )
-target_compile_options(${PROJECT_NAME} PRIVATE -fno-objc-arc)
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<NOT:$<COMPILE_LANGUAGE:Swift>>:-fno-objc-arc>)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ${EXTRA_LIBS} freerdp3-lib freerdp-client3-lib winpr3-lib)
 
