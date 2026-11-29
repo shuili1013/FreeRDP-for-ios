@@ -87,7 +87,7 @@ extension ModernUI {
 let desktopScaleOptions: [Int] = [0, 100, 125, 150, 175, 200, 225, 250, 300]
 
 func desktopScaleTitle(_ value: Int) -> String {
-	value == 0 ? "自動（符合裝置）" : "\(value)%"
+	value == 0 ? L("自動（符合裝置）") : "\(value)%"
 }
 
 struct SessionMenuView: View {
@@ -150,7 +150,7 @@ struct SessionMenuView: View {
 					.font(.system(size: 24, weight: .semibold))
 					.foregroundStyle(color)
 					.frame(height: 30)
-				Text(title)
+				Text(LocalizedStringKey(title))
 					.font(.footnote.weight(.medium))
 					.foregroundStyle(.primary)
 					.lineLimit(1)
@@ -175,7 +175,7 @@ struct ConnectingOverlay: View {
 
 	var body: some View {
 		ZStack {
-			Color.black.opacity(appeared ? 0.35 : 0)
+			Color.black.opacity(0.35)
 				.ignoresSafeArea()
 
 			VStack(spacing: 18) {
@@ -215,8 +215,7 @@ struct ConnectingOverlay: View {
 			.padding(28)
 			.frame(width: 280)
 			.modifier(CardBackground())
-			.scaleEffect(appeared ? 1 : 0.92)
-			.opacity(appeared ? 1 : 0)
+			.scaleEffect(appeared ? 1 : 0.96)
 		}
 		.onAppear {
 			withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { appeared = true }
@@ -307,9 +306,9 @@ struct CredentialsSheet: View {
 						HStack {
 							Group {
 								if showPassword {
-									TextField(model.isPin ? "PIN" : "密碼", text: $model.password)
+									TextField(LocalizedStringKey(model.isPin ? "PIN" : "密碼"), text: $model.password)
 								} else {
-									SecureField(model.isPin ? "PIN" : "密碼", text: $model.password)
+									SecureField(LocalizedStringKey(model.isPin ? "PIN" : "密碼"), text: $model.password)
 								}
 							}
 							.textContentType(.password)
@@ -366,7 +365,7 @@ struct CredentialsSheet: View {
 				.listRowBackground(Color.clear)
 				.listRowInsets(EdgeInsets())
 			}
-			.navigationTitle(model.isPin ? "輸入 PIN" : "登入")
+			.navigationTitle(LocalizedStringKey(model.isPin ? "輸入 PIN" : "登入"))
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
 				ToolbarItem(placement: .cancellationAction) {
@@ -395,7 +394,7 @@ struct CredentialsSheet: View {
 				.font(.title3.weight(.semibold))
 				.multilineTextAlignment(.center)
 				.lineLimit(2)
-			Text(model.isPin ? "請輸入智慧卡 PIN 碼" : "請輸入這台電腦的登入資訊")
+			Text(LocalizedStringKey(model.isPin ? "請輸入智慧卡 PIN 碼" : "請輸入這台電腦的登入資訊"))
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 		}

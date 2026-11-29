@@ -111,6 +111,11 @@ static void freeArguments(int argc, char **argv)
 
 	if (!addArgument(&argc, &argv, "/relax-order-checks"))
 		goto out_free;
+
+	// With the default network auto-detection the server picks the visual experience itself and
+	// ignores the wallpaper / theme / animation choices below; LAN keeps them under user control.
+	if (!addArgument(&argc, &argv, "/network:lan"))
+		goto out_free;
 	// Screen Size is set on connect (we need a valid delegate in case the user choose an automatic
 	// screen size)
 

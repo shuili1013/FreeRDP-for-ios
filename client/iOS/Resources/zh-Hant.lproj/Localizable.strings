@@ -1,0 +1,18 @@
+/* Traditional Chinese. Keys of the SwiftUI interface are already Chinese and fall back to themselves. */
+"Yes" = "是";
+"No" = "否";
+"Issuer:" = "簽發者：";
+"The identity of the remote computer cannot be verified. Do you want to connect anyway?" = "無法驗證遠端電腦的身分。仍要連線嗎？";
+"The server changed the screen settings to %dx%dx%d" = "伺服器將畫面設定改為 %1$d×%2$d×%3$d";
+"Extended keyboard" = "延伸鍵盤";
+"Delete" = "Delete";
+"Escape" = "Esc";
+"Tab" = "Tab";
+"Windows" = "Windows";
+"Control" = "Ctrl";
+"Alt" = "Alt";
+"Alt Gr" = "Alt Gr";
+"Shift" = "Shift";
+"Failed to connect to session!" = "無法連線！";
+"Cancel" = "取消";
+"OK" = "好";

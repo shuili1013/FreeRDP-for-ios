@@ -75,10 +75,10 @@ struct ResolutionOption: Hashable {
 
 	var title: String {
 		switch type {
-		case 1: return "符合螢幕"
-		case 3: return "符合螢幕（75%）"
-		case 4: return "符合螢幕（50%）"
-		case 2: return "自訂"
+		case 1: return L("符合螢幕")
+		case 3: return L("符合螢幕（75%）")
+		case 4: return L("符合螢幕（50%）")
+		case 2: return L("自訂")
 		default: return "\(width) × \(height)"
 		}
 	}
@@ -96,30 +96,30 @@ struct ToggleOption: Hashable {
 }
 
 let colorDepthOptions: [ValueOption] = [
-	ValueOption(value: 32, title: "最高品質（32 位元）"),
-	ValueOption(value: 24, title: "全彩（24 位元）"),
-	ValueOption(value: 16, title: "高彩（16 位元）"),
-	ValueOption(value: 15, title: "高彩（15 位元）"),
-	ValueOption(value: 8, title: "256 色（8 位元）"),
+	ValueOption(value: 32, title: L("最高品質（32 位元）")),
+	ValueOption(value: 24, title: L("全彩（24 位元）")),
+	ValueOption(value: 16, title: L("高彩（16 位元）")),
+	ValueOption(value: 15, title: L("高彩（15 位元）")),
+	ValueOption(value: 8, title: L("256 色（8 位元）")),
 ]
 
 let securityOptions: [ValueOption] = [
-	ValueOption(value: 0, title: "自動"),
-	ValueOption(value: 3, title: "NLA"),
-	ValueOption(value: 2, title: "TLS"),
-	ValueOption(value: 1, title: "RDP"),
+	ValueOption(value: 0, title: L("自動")),
+	ValueOption(value: 3, title: L("NLA")),
+	ValueOption(value: 2, title: L("TLS")),
+	ValueOption(value: 1, title: L("RDP")),
 ]
 
 let performanceOptions: [ToggleOption] = [
-	ToggleOption(key: "perf_gfx", title: "GFX 圖形管線", icon: "square.stack.3d.up"),
-	ToggleOption(key: "perf_h264", title: "H.264 影像編碼", icon: "film"),
-	ToggleOption(key: "perf_remotefx", title: "RemoteFX", icon: "sparkles.tv"),
-	ToggleOption(key: "perf_show_desktop", title: "桌面背景", icon: "photo"),
-	ToggleOption(key: "perf_font_smoothing", title: "字型平滑", icon: "textformat"),
-	ToggleOption(key: "perf_desktop_composition", title: "桌面組合（透明效果）", icon: "square.on.square"),
-	ToggleOption(key: "perf_window_dragging", title: "拖曳時顯示視窗內容", icon: "macwindow.on.rectangle"),
-	ToggleOption(key: "perf_menu_animation", title: "選單動畫", icon: "list.bullet.rectangle"),
-	ToggleOption(key: "perf_windows_themes", title: "視覺樣式", icon: "paintpalette"),
+	ToggleOption(key: "perf_gfx", title: L("GFX 圖形管線"), icon: "square.stack.3d.up"),
+	ToggleOption(key: "perf_h264", title: L("H.264 影像編碼"), icon: "film"),
+	ToggleOption(key: "perf_remotefx", title: L("RemoteFX"), icon: "sparkles.tv"),
+	ToggleOption(key: "perf_show_desktop", title: L("桌面背景"), icon: "photo"),
+	ToggleOption(key: "perf_font_smoothing", title: L("字型平滑"), icon: "textformat"),
+	ToggleOption(key: "perf_desktop_composition", title: L("桌面組合（透明效果）"), icon: "square.on.square"),
+	ToggleOption(key: "perf_window_dragging", title: L("拖曳時顯示視窗內容"), icon: "macwindow.on.rectangle"),
+	ToggleOption(key: "perf_menu_animation", title: L("選單動畫"), icon: "list.bullet.rectangle"),
+	ToggleOption(key: "perf_windows_themes", title: L("視覺樣式"), icon: "paintpalette"),
 ]
 
 // MARK: - Editor
@@ -133,6 +133,8 @@ struct BookmarkEditorView: View {
 	@Environment(\.dismiss) private var dismiss
 	@State private var showPassword = false
 	@State private var savedLoginRevision = 0
+	@State private var discarded = false
+	@State private var committed = false
 
 	init(store: BookmarkStore, bookmark: ComputerBookmark, isNew: Bool) {
 		self.store = store
@@ -249,7 +251,7 @@ struct BookmarkEditorView: View {
 						HStack {
 							Label("遠端桌面閘道", systemImage: "network.badge.shield.half.filled")
 							Spacer()
-							Text(draft.bool("enable_tsg_settings").wrappedValue ? "開啟" : "關閉")
+							Text(LocalizedStringKey(draft.bool("enable_tsg_settings").wrappedValue ? "開啟" : "關閉"))
 								.foregroundStyle(.secondary)
 						}
 					}
@@ -260,23 +262,38 @@ struct BookmarkEditorView: View {
 					}
 				}
 			}
-			.navigationTitle(isNew ? "新增連線" : "編輯連線")
+			.navigationTitle(LocalizedStringKey(isNew ? "新增連線" : "編輯連線"))
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
-				ToolbarItem(placement: .cancellationAction) {
-					Button("取消") { dismiss() }
+				if isNew {
+					ToolbarItem(placement: .cancellationAction) {
+						Button("取消") {
+							discarded = true
+							dismiss()
+						}
+					}
 				}
 				ToolbarItem(placement: .confirmationAction) {
-					Button("儲存") {
-						draft.set(draft.hostname, "hostname")
-						store.save(draft.bookmark)
+					Button(LocalizedStringKey(isNew ? "新增" : "完成")) {
+						commit()
 						dismiss()
 					}
 					.fontWeight(.semibold)
 					.disabled(draft.hostname.isEmpty)
 				}
 			}
+			// existing connections save every change, also when the sheet is swiped away
+			.onDisappear {
+				if !isNew && !discarded { commit() }
+			}
 		}
+	}
+
+	private func commit() {
+		guard !committed, !draft.hostname.isEmpty else { return }
+		committed = true
+		draft.set(draft.hostname, "hostname")
+		store.save(draft.bookmark)
 	}
 
 	private var resolutionBinding: Binding<ResolutionOption> {

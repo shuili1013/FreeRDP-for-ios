@@ -78,6 +78,7 @@ jobs:
           echo "App bundle: $APP"
           test -n "$APP"
           ls -la "$APP" "$APP/Frameworks" || true
+          echo "::notice title=localizations::$(cd "$APP" && find . -name '*.lproj' -o -name '*.strings' | tr '\n' ' ')"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist" || echo dev)

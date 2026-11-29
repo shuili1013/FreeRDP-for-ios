@@ -77,18 +77,38 @@ struct ConnectionsView: View {
 			}
 			.navigationTitle("遠端桌面")
 			.toolbar {
-				ToolbarItem(placement: .navigationBarLeading) {
-					if !store.bookmarks.isEmpty {
-						EditButton()
+				ToolbarItemGroup(placement: .navigationBarTrailing) {
+					if editMode.isEditing {
+						Button("完成") {
+							withAnimation { editMode = .inactive }
+						}
+						.fontWeight(.semibold)
+					} else {
+						Menu {
+							Button {
+								withAnimation { editMode = .active }
+							} label: {
+								Label("調整順序", systemImage: "arrow.up.arrow.down")
+							}
+							.disabled(store.bookmarks.count < 2)
+							Button(role: .destructive) {
+								store.clearHistory()
+							} label: {
+								Label("清除最近連線", systemImage: "clock.badge.xmark")
+							}
+							.disabled(store.history.isEmpty)
+						} label: {
+							Image(systemName: "ellipsis.circle")
+						}
+						.accessibilityLabel("更多")
+
+						Button {
+							editor = EditorRequest(bookmark: RDPAppBridge.defaultBookmark(), isNew: true)
+						} label: {
+							Image(systemName: "plus")
+						}
+						.accessibilityLabel("新增連線")
 					}
-				}
-				ToolbarItem(placement: .navigationBarTrailing) {
-					Button {
-						editor = EditorRequest(bookmark: RDPAppBridge.defaultBookmark(), isNew: true)
-					} label: {
-						Image(systemName: "plus")
-					}
-					.accessibilityLabel("新增連線")
 				}
 			}
 			.environment(\.editMode, $editMode)

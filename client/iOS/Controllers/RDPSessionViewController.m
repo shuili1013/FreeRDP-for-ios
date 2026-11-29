@@ -172,6 +172,9 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	// shown around the session when it avoids the screen edges
 	[[self view] setBackgroundColor:[UIColor blackColor]];
+	// no white flash before the first frame arrives
+	[_session_scrollview setBackgroundColor:[UIColor blackColor]];
+	[_session_view setBackgroundColor:[UIColor blackColor]];
 
 	[_session_scrollview setContentInsetAdjustmentBehavior:UIScrollViewContentInsetAdjustmentNever];
 	[_session_scrollview setContentInset:UIEdgeInsetsZero];
@@ -500,13 +503,13 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)sessionWillConnect:(RDPSession *)session
 {
-	[self showConnectingViewWithText:@"連線中…"];
+	[self showConnectingViewWithText:NSLocalizedString(@"連線中…", nil)];
 }
 
 - (void)sessionWillReconnect:(RDPSession *)session
 {
 	(void)session;
-	[self showConnectingViewWithText:@"重新連線中…"];
+	[self showConnectingViewWithText:NSLocalizedString(@"重新連線中…", nil)];
 }
 
 - (void)sessionDidReconnect:(RDPSession *)session
@@ -568,7 +571,9 @@ static BOOL RDPMenuGestureEnabled(void)
 	                                             name:UIApplicationWillEnterForegroundNotification
 	                                           object:nil];
 
-	[self hideConnectingView];
+	// keep "connecting" up until the first desktop frame is drawn (see needsRedrawInRect),
+	// but never forever
+	[self performSelector:@selector(hideConnectingView) withObject:nil afterDelay:10.0];
 
 	// not on every bitmap change: with dynamic resolution that happens whenever the view resizes
 	[_session setToolbarVisible:!RDPMenuGestureEnabled()];
@@ -648,6 +653,10 @@ static BOOL RDPMenuGestureEnabled(void)
 - (void)session:(RDPSession *)session needsRedrawInRect:(CGRect)rect
 {
 	[_session_view setNeedsDisplayInRemoteRect:rect];
+
+	// first frame of the desktop: drop the connecting card
+	if (objc_getAssociatedObject(self, &kConnectingHostKey))
+		[self hideConnectingView];
 }
 
 - (void)session:(RDPSession *)session didSetRemoteCursor:(RDPCursor *)cursor
@@ -758,7 +767,8 @@ static BOOL RDPMenuGestureEnabled(void)
 		return;
 	}
 
-	NSString *reason = [NSString stringWithFormat:@"登入 %@", [params valueForKey:@"hostname"]];
+	NSString *reason = [NSString stringWithFormat:NSLocalizedString(@"登入 %@", nil),
+	                                               [params valueForKey:@"hostname"]];
 	[RDPCredentialVault loadCredentialsForKey:vaultKey
 	                                   reason:reason
 	                               completion:^(NSDictionary *creds) {
@@ -1373,12 +1383,22 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)hideConnectingView
 {
+	[NSObject cancelPreviousPerformRequestsWithTarget:self
+	                                         selector:@selector(hideConnectingView)
+	                                           object:nil];
 	UIViewController *host = objc_getAssociatedObject(self, &kConnectingHostKey);
 	if (!host)
 		return;
 
 	[host willMoveToParentViewController:nil];
-	[[host view] removeFromSuperview];
+	UIView *hostView = [host view];
+	[UIView animateWithDuration:0.25
+	    animations:^{
+		    [hostView setAlpha:0.0];
+	    }
+	    completion:^(BOOL finished) {
+		    [hostView removeFromSuperview];
+	    }];
 	[host removeFromParentViewController];
 	objc_setAssociatedObject(self, &kConnectingHostKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }

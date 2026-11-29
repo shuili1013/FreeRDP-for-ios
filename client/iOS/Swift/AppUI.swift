@@ -23,12 +23,12 @@ final class AppUI: NSObject {
 		let navigation = SessionAwareNavigationController(rootViewController: connections)
 		navigation.setNavigationBarHidden(true, animated: false)
 		navigation.tabBarItem = UITabBarItem(
-			title: "連線", image: UIImage(systemName: "desktopcomputer"), tag: 0)
+			title: L("連線"), image: UIImage(systemName: "desktopcomputer"), tag: 0)
 		store.navigationController = navigation
 
 		let settings = UIHostingController(rootView: SettingsView(store: store))
 		settings.tabBarItem = UITabBarItem(
-			title: "設定", image: UIImage(systemName: "gearshape"), tag: 1)
+			title: L("設定"), image: UIImage(systemName: "gearshape"), tag: 1)
 
 		let tabs = SessionAwareTabBarController()
 		tabs.viewControllers = [navigation, settings]

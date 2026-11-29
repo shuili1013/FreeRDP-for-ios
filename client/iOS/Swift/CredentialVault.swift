@@ -10,6 +10,11 @@ import Foundation
 import LocalAuthentication
 import Security
 
+/// Localized string (the Chinese text is the key; see en.lproj/Localizable.strings).
+func L(_ key: String) -> String {
+	NSLocalizedString(key, comment: "")
+}
+
 /// Stores username / password / domain per server in the keychain.
 /// Items require user presence (Face ID, Touch ID or the device passcode) to be read
 /// and never leave this device (no iCloud keychain sync, not in backups).
@@ -62,7 +67,7 @@ final class CredentialVault: NSObject {
 		let context = LAContext()
 		var error: NSError?
 		guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
-			return "裝置密碼"
+			return L("裝置密碼")
 		}
 		switch context.biometryType {
 		case .faceID: return "Face ID"
@@ -71,7 +76,7 @@ final class CredentialVault: NSObject {
 			if #available(iOS 17.0, *), context.biometryType == .opticID {
 				return "Optic ID"
 			}
-			return "裝置密碼"
+			return L("裝置密碼")
 		}
 	}
 
@@ -136,8 +141,8 @@ final class CredentialVault: NSObject {
 	static func load(forKey key: String, reason: String,
 	                 completion: @escaping (NSDictionary?) -> Void) {
 		let context = LAContext()
-		context.localizedFallbackTitle = "輸入密碼"
-		context.localizedCancelTitle = "手動輸入"
+		context.localizedFallbackTitle = L("輸入密碼")
+		context.localizedCancelTitle = L("手動輸入")
 
 		context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
 			var result: NSDictionary?

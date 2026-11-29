@@ -100,7 +100,7 @@ struct SettingsView: View {
 					}
 					Button {
 						certificateMessage = RDPAppBridge.clearCertificateCache()
-							? "憑證快取已清除。" : "清除憑證快取時發生錯誤。"
+							? L("憑證快取已清除。") : L("清除憑證快取時發生錯誤。")
 					} label: {
 						Label("清除憑證快取", systemImage: "trash")
 					}
@@ -153,7 +153,7 @@ struct SettingsView: View {
 
 	static func describe(_ key: String) -> String {
 		if key.hasPrefix("rdp:") { return String(key.dropFirst(4)) }
-		if key.hasPrefix("gw:") { return "閘道 " + String(key.dropFirst(3)) }
+		if key.hasPrefix("gw:") { return L("閘道 ") + String(key.dropFirst(3)) }
 		return key
 	}
 }

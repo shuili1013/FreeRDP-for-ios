@@ -252,7 +252,10 @@ set(IOS_CLIENT_RESOURCES_ABOUT_PAGE
     Resources/about_page/about.html Resources/about_page/about_phone.html
 )
 
-set(IOS_CLIENT_RESOURCES_LOCALE Resources/en.lproj/Localizable.strings)
+set(IOS_CLIENT_RESOURCES_LOCALE Resources/en.lproj/Localizable.strings Resources/en.lproj/InfoPlist.strings)
+set(IOS_CLIENT_RESOURCES_LOCALE_ZH Resources/zh-Hant.lproj/Localizable.strings
+                                   Resources/zh-Hant.lproj/InfoPlist.strings
+)
 
 # Specify source grouping
 source_group(Additions FILES ${IOS_CLIENT_ADDITIONS_SRCS} ${IOS_CLIENT_ADDITIONS_HDRS})
@@ -305,6 +308,9 @@ set_source_files_properties(
   ${IOS_CLIENT_RESOURCES_ABOUT_PAGE} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/about_page"
 )
 set_source_files_properties(${IOS_CLIENT_RESOURCES_LOCALE} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/en.lproj")
+set_source_files_properties(
+  ${IOS_CLIENT_RESOURCES_LOCALE_ZH} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/zh-Hant.lproj"
+)
 
 string(TIMESTAMP VERSION_YEAR "%Y")
 
@@ -326,6 +332,7 @@ add_executable(
   ${RESOURCES}
   ${IOS_CLIENT_RESOURCES_ABOUT_PAGE}
   ${IOS_CLIENT_RESOURCES_LOCALE}
+  ${IOS_CLIENT_RESOURCES_LOCALE_ZH}
 )
 
 add_dependencies(${PROJECT_NAME} freerdp)
@@ -384,6 +391,7 @@ install(TARGETS ${PROJECT_NAME} BUNDLE DESTINATION . COMPONENT Runtime
 )
 install(FILES ${IOS_CLIENT_RESOURCES_ABOUT_PAGE} DESTINATION ${PROJECT_NAME}.app/about_page COMPONENT Runtime)
 install(FILES ${IOS_CLIENT_RESOURCES_LOCALE} DESTINATION ${PROJECT_NAME}.app/en.lproj COMPONENT Runtime)
+install(FILES ${IOS_CLIENT_RESOURCES_LOCALE_ZH} DESTINATION ${PROJECT_NAME}.app/zh-Hant.lproj COMPONENT Runtime)
 
 set(APPS "\${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.app")
 # Use the specified certificate

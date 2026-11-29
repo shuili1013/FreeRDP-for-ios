@@ -121,7 +121,8 @@ final class BookmarkStore: ObservableObject {
 		credentialsRevision += 1
 
 		if failed {
-			failureMessage = "無法連線到 \(RDPAppBridge.nameOfSession(session))。請確認主機位址、網路與登入資訊。"
+			failureMessage = String(format: L("無法連線到 %@。請確認主機位址、網路與登入資訊。"),
+			                        RDPAppBridge.nameOfSession(session))
 			return
 		}
 
@@ -154,7 +155,7 @@ final class BookmarkStore: ObservableObject {
 
 	func duplicate(_ bookmark: ComputerBookmark) {
 		let copy = RDPAppBridge.duplicate(of: bookmark)
-		copy.label = "\(Self.title(of: bookmark)) 副本"
+		copy.label = String(format: L("%@ 副本"), Self.title(of: bookmark))
 		bookmarks.append(copy)
 		writeBookmarks()
 	}
