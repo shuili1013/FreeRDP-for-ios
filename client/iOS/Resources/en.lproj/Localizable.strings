@@ -427,3 +427,10 @@
 "巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。「鎖定指標」會完全隱藏 iPad 指標（螢幕邊緣也不會出現），需要全螢幕使用；開啟時捏合縮放無法使用。" = "Magic Keyboard trackpad: swipe with two fingers in any direction to scroll smoothly, pinch to zoom. Three- and four-finger gestures are used by iPadOS and can't reach Windows. “Lock Pointer” hides the iPad pointer completely (also at the screen edges); it needs full screen and disables pinch to zoom.";
 "鎖定指標" = "Lock Pointer";
 "切換輸入法" = "Switch Input";
+"地球鍵" = "Globe";
+"功能鍵觸發鍵" = "Function Key Layer";
+"按鍵測試" = "Key Tester";
+"鍵盤" = "Keyboard";
+"按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。" = "Hold the trigger and press 1–0, - and = for F1–F12, ` for Esc, Delete for forward delete, the arrows for Home / End / Page Up / Page Down and P for Print Screen. If Globe does nothing, iPadOS keeps it for itself: use Control + Option. The Key Tester shows which keys reach the app.";
+"按下外接鍵盤上的任何按鍵…" = "Press any key on the hardware keyboard…";
+"沒有出現在這裡的按鍵（例如被 iPadOS 拿去用的組合鍵）也無法傳到 Windows。" = "Keys that don't show up here (for example shortcuts iPadOS keeps for itself) can't reach Windows either.";

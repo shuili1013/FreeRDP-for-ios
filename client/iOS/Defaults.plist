@@ -98,5 +98,7 @@
 	<integer>0</integer>
 	<key>ui.pointer_lock</key>
 	<true/>
+	<key>ui.fn_layer_trigger</key>
+	<integer>0</integer>
 </dict>
 </plist>

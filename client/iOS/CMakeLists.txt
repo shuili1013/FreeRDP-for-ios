@@ -193,6 +193,7 @@ set(IOS_CLIENT_SWIFT_SRCS
     Swift/BookmarkEditorView.swift
     Swift/BookmarkStore.swift
     Swift/ConnectionsView.swift
+    Swift/KeyTesterView.swift
     Swift/CredentialVault.swift
     Swift/SessionPrompts.swift
     Swift/SettingsView.swift

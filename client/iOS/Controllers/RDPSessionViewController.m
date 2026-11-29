@@ -1561,6 +1561,8 @@ static BOOL RDPMenuGestureEnabled(void)
 		[keyboard sendVirtualKeyCode:VK_TAB];
 		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:YES];
 	}
+	else if ([action isEqualToString:@"esc"])
+		[keyboard sendEscapeKeyStroke];
 	else if ([action isEqualToString:@"winspace"])
 	{
 		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
