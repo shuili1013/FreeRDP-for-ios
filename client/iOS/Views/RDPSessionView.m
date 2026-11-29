@@ -224,7 +224,9 @@
 	_displayLinkTarget = [[RDPSessionDisplayLinkTarget alloc] initWithView:self];
 	_displayLink = [[CADisplayLink displayLinkWithTarget:_displayLinkTarget
 	                                            selector:@selector(displayLinkDidFire:)] retain];
-	[_displayLink setPreferredFramesPerSecond:60];
+	// Allow ProMotion displays (up to 120Hz) to render at their native rate;
+	// the system clamps this on 60Hz devices and in low power mode.
+	[_displayLink setPreferredFrameRateRange:CAFrameRateRangeMake(60.0f, 120.0f, 120.0f)];
 	[_displayLink setPaused:YES];
 	[_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
