@@ -60,6 +60,7 @@ final class SessionAwareNavigationController: UINavigationController {
 	override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
 	override var childForScreenEdgesDeferringSystemGestures: UIViewController? { topViewController }
 	override var childForStatusBarHidden: UIViewController? { topViewController }
+	override var childViewControllerForPointerLock: UIViewController? { topViewController }
 }
 
 final class SessionAwareTabBarController: UITabBarController {
@@ -68,4 +69,5 @@ final class SessionAwareTabBarController: UITabBarController {
 		selectedViewController
 	}
 	override var childForStatusBarHidden: UIViewController? { selectedViewController }
+	override var childViewControllerForPointerLock: UIViewController? { selectedViewController }
 }

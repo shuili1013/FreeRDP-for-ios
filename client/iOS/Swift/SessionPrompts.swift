@@ -108,6 +108,7 @@ struct SessionMenuView: View {
 						tile("開始功能表", "square.grid.2x2", "win", .indigo)
 						tile("工作檢視", "rectangle.split.3x1", "taskview", .teal)
 						tile("Ctrl+Alt+Del", "lock.shield", "ctrlaltdel", .orange)
+						tile("切換輸入法", "globe", "winspace", .green)
 						tile("回到清單", "rectangle.stack", "home", .gray)
 						tile("中斷連線", "xmark.circle", "disconnect", .red)
 					}

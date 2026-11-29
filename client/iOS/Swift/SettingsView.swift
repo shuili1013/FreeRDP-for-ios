@@ -18,6 +18,7 @@ struct SettingsView: View {
 	@AppStorage("security.accept_certificates") private var acceptCertificates = false
 	@AppStorage("ui.desktop_scale") private var desktopScale = 0
 	@AppStorage("ui.trackpad_pinch") private var trackpadPinch = 0
+	@AppStorage("ui.pointer_lock") private var pointerLock = true
 	@AppStorage("ui.menu_gesture") private var menuGesture = true
 	@AppStorage("ui.menu_gesture_duration") private var menuGestureDuration = 3.0
 
@@ -40,6 +41,9 @@ struct SettingsView: View {
 					Toggle(isOn: $invertScrolling) {
 						Label("反向捲動", systemImage: "arrow.up.arrow.down")
 					}
+					Toggle(isOn: $pointerLock) {
+						Label("鎖定指標", systemImage: "cursorarrow.rays")
+					}
 					Picker(selection: $trackpadPinch) {
 						Text("Windows 縮放（Ctrl＋滾輪）").tag(0)
 						Text("放大 iPad 上的畫面").tag(1)
@@ -54,7 +58,7 @@ struct SettingsView: View {
 				} header: {
 					Text("操作")
 				} footer: {
-					Text("巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。")
+					Text("巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。「鎖定指標」會完全隱藏 iPad 指標（螢幕邊緣也不會出現），需要全螢幕使用；開啟時捏合縮放無法使用。")
 				}
 
 				Section {

@@ -35,6 +35,16 @@ static CGFloat g_pinch_remainder;
 static CGFloat g_pinch_last_scale;
 static BOOL g_pinch_ctrl_down;
 
+// pointer lock: the system pointer is hidden everywhere (also at the screen edges) and the
+// mouse / trackpad is read through GameController as relative movement
+static BOOL g_pointer_locked;
+static CGPoint g_locked_scroll_remainder;
+
+static BOOL RDPPointerLockEnabled(void)
+{
+	return [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.pointer_lock"];
+}
+
 // RDP wheel rotation is a 9 bit two's complement value (sign in PTR_FLAGS_WHEEL_NEGATIVE)
 static int RDPWheelFlags(int base, int value)
 {
@@ -239,6 +249,11 @@ static BOOL RDPMenuGestureEnabled(void)
 	return YES;
 }
 
+- (BOOL)prefersPointerLocked
+{
+	return RDPPointerLockEnabled() && [[GCMouse mice] count] > 0;
+}
+
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures
 {
 	return UIRectEdgeAll;
@@ -315,6 +330,7 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	[self setNeedsUpdateOfHomeIndicatorAutoHidden];
 	[self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+	[self setupPointerLock];
 	[[self navigationController] setNeedsUpdateOfHomeIndicatorAutoHidden];
 	[[self navigationController] setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
 	[[self tabBarController] setNeedsUpdateOfHomeIndicatorAutoHidden];
@@ -353,6 +369,7 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	// reset all modifier keys on rdp keyboard
 	[[RDPKeyboard getSharedRDPKeyboard] reset];
+	[self detachMice];
 
 	// hide toolbar and keyboard
 	[self showSessionToolbar:NO];
@@ -1093,6 +1110,8 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)handleSecondaryTap:(UITapGestureRecognizer *)gesture
 {
+	if (g_pointer_locked)
+		return;
 	[self moveCursorToSessionViewPosition:[gesture locationInView:_session_view]];
 	[self sendMouseButtonEvent:GetRightMouseButtonClickEvent(YES)];
 	[self sendMouseButtonEvent:GetRightMouseButtonClickEvent(NO)];
@@ -1181,6 +1200,9 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)handlePointerPress:(UILongPressGestureRecognizer *)gesture
 {
+	if (g_pointer_locked)
+		return;
+
 	// right clicks are handled by the secondary tap recognizer
 	if (([gesture buttonMask] & UIEventButtonMaskSecondary) && !_mouse_drag_active)
 		return;
@@ -1208,6 +1230,8 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)handleHover:(UIHoverGestureRecognizer *)gesture
 {
+	if (g_pointer_locked)
+		return;
 	if ([gesture state] != UIGestureRecognizerStateBegan &&
 	    [gesture state] != UIGestureRecognizerStateChanged)
 		return;
@@ -1245,6 +1269,8 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)handleScroll:(UIPanGestureRecognizer *)gesture
 {
+	if (g_pointer_locked)
+		return;
 	if ([gesture state] == UIGestureRecognizerStateBegan)
 		g_scroll_remainder = CGPointZero;
 	if ([gesture state] != UIGestureRecognizerStateBegan &&
@@ -1348,6 +1374,148 @@ static BOOL RDPMenuGestureEnabled(void)
 	[self showSessionToolbar:[_session toolbarVisible]];
 }
 
+#pragma mark - Pointer lock (GameController mouse input)
+
+- (void)setupPointerLock
+{
+	static BOOL registered = NO;
+	NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+	[center removeObserver:self name:GCMouseDidConnectNotification object:nil];
+	[center removeObserver:self name:GCMouseDidDisconnectNotification object:nil];
+	[center removeObserver:self name:UIPointerLockStateDidChangeNotification object:nil];
+	[center addObserver:self
+	           selector:@selector(mouseAvailabilityChanged:)
+	               name:GCMouseDidConnectNotification
+	             object:nil];
+	[center addObserver:self
+	           selector:@selector(mouseAvailabilityChanged:)
+	               name:GCMouseDidDisconnectNotification
+	             object:nil];
+	[center addObserver:self
+	           selector:@selector(pointerLockStateChanged:)
+	               name:UIPointerLockStateDidChangeNotification
+	             object:nil];
+	(void)registered;
+
+	[self mouseAvailabilityChanged:nil];
+}
+
+- (void)mouseAvailabilityChanged:(NSNotification *)notification
+{
+	for (GCMouse *mouse in [GCMouse mice])
+		[self attachMouse:mouse];
+
+	[self setNeedsUpdateOfPrefersPointerLocked];
+	[[self navigationController] setNeedsUpdateOfPrefersPointerLocked];
+	[[self tabBarController] setNeedsUpdateOfPrefersPointerLocked];
+	[self pointerLockStateChanged:nil];
+}
+
+- (void)pointerLockStateChanged:(NSNotification *)notification
+{
+	UIPointerLockState *state = [[[[self view] window] windowScene] pointerLockState];
+	g_pointer_locked = state ? [state isLocked] : NO;
+}
+
+- (void)attachMouse:(GCMouse *)mouse
+{
+	GCMouseInput *input = [mouse mouseInput];
+	if (!input)
+		return;
+
+	__block RDPSessionViewController *blockSelf = self; // MRC: do not retain
+
+	[input setMouseMovedHandler:^(GCMouseInput *mouseInput, float deltaX, float deltaY) {
+		if (!g_pointer_locked || ![blockSelf isViewLoaded])
+			return;
+		// GameController reports y upwards
+		[blockSelf moveCursorByViewportDelta:CGPointMake(deltaX, -deltaY)];
+	}];
+
+	[[input leftButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
+	                                               BOOL pressed) {
+		if (g_pointer_locked)
+			[blockSelf sendMouseButtonEvent:GetLeftMouseButtonClickEvent(pressed)];
+	}];
+	[[input rightButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
+	                                                BOOL pressed) {
+		if (g_pointer_locked)
+			[blockSelf sendMouseButtonEvent:GetRightMouseButtonClickEvent(pressed)];
+	}];
+	[[input middleButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
+	                                                 BOOL pressed) {
+		if (g_pointer_locked)
+			[blockSelf sendMouseButtonEvent:(PTR_FLAGS_BUTTON3 | (pressed ? PTR_FLAGS_DOWN : 0))];
+	}];
+
+	[[input scroll] setValueChangedHandler:^(GCControllerDirectionPad *dpad, float x, float y) {
+		if (!g_pointer_locked)
+			return;
+		[blockSelf sendLockedScrollX:x y:y];
+	}];
+}
+
+- (void)detachMice
+{
+	for (GCMouse *mouse in [GCMouse mice])
+	{
+		GCMouseInput *input = [mouse mouseInput];
+		[input setMouseMovedHandler:nil];
+		[[input leftButton] setPressedChangedHandler:nil];
+		[[input rightButton] setPressedChangedHandler:nil];
+		[[input middleButton] setPressedChangedHandler:nil];
+		[[input scroll] setValueChangedHandler:nil];
+	}
+	g_pointer_locked = NO;
+}
+
+- (void)sendLockedScrollX:(float)x y:(float)y
+{
+	CGFloat direction =
+	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
+	g_locked_scroll_remainder.y += y * kWheelUnitsPerPoint * direction;
+	g_locked_scroll_remainder.x += -x * kWheelUnitsPerPoint * direction;
+
+	CGPoint position = [self currentCursorViewPosition];
+	int vertical = (int)MAX(-255.0f, MIN(255.0f, g_locked_scroll_remainder.y));
+	int horizontal = (int)MAX(-255.0f, MIN(255.0f, g_locked_scroll_remainder.x));
+	if (vertical != 0)
+	{
+		[_session sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(PTR_FLAGS_WHEEL,
+		                                                                          vertical)
+		                                                   position:position]];
+		g_locked_scroll_remainder.y -= vertical;
+	}
+	if (horizontal != 0)
+	{
+		[_session
+		    sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(PTR_FLAGS_HWHEEL,
+		                                                                    horizontal)
+		                                             position:position]];
+		g_locked_scroll_remainder.x -= horizontal;
+	}
+}
+
+#pragma mark - System shortcuts
+
+// Cmd+Space (Win+Space, input method switch) is Spotlight on iPadOS; ask for priority
+- (NSArray<UIKeyCommand *> *)keyCommands
+{
+	UIKeyCommand *winSpace = [UIKeyCommand keyCommandWithInput:@" "
+	                                             modifierFlags:UIKeyModifierCommand
+	                                                    action:@selector(sendWinSpace:)];
+	[winSpace setWantsPriorityOverSystemBehavior:YES];
+	return @[ winSpace ];
+}
+
+- (void)sendWinSpace:(id)sender
+{
+	RDPKeyboard *keyboard = [RDPKeyboard getSharedRDPKeyboard];
+	// the Win key is already down (Cmd went through as Win); add the space bar
+	[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
+	[keyboard sendVirtualKeyCode:VK_SPACE];
+}
+
 - (void)handleMenuLongPress:(UILongPressGestureRecognizer *)gesture
 {
 	if ([gesture state] != UIGestureRecognizerStateBegan || !RDPMenuGestureEnabled())
@@ -1391,6 +1559,12 @@ static BOOL RDPMenuGestureEnabled(void)
 	{
 		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
 		[keyboard sendVirtualKeyCode:VK_TAB];
+		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:YES];
+	}
+	else if ([action isEqualToString:@"winspace"])
+	{
+		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
+		[keyboard sendVirtualKeyCode:VK_SPACE];
 		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:YES];
 	}
 	else if ([action isEqualToString:@"home"])

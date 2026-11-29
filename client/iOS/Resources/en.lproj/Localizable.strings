@@ -424,4 +424,6 @@
 "Windows 縮放（Ctrl＋滾輪）" = "Windows Zoom (Ctrl + Wheel)";
 "放大 iPad 上的畫面" = "Zoom the View on iPad";
 "觸控板捏合" = "Trackpad Pinch";
-"巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。" = "Magic Keyboard trackpad: swipe with two fingers in any direction to scroll smoothly, pinch to zoom. Three- and four-finger gestures are used by iPadOS and can't reach Windows.";
+"巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。「鎖定指標」會完全隱藏 iPad 指標（螢幕邊緣也不會出現），需要全螢幕使用；開啟時捏合縮放無法使用。" = "Magic Keyboard trackpad: swipe with two fingers in any direction to scroll smoothly, pinch to zoom. Three- and four-finger gestures are used by iPadOS and can't reach Windows. “Lock Pointer” hides the iPad pointer completely (also at the screen edges); it needs full screen and disables pinch to zoom.";
+"鎖定指標" = "Lock Pointer";
+"切換輸入法" = "Switch Input";

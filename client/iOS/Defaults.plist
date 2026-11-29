@@ -96,5 +96,7 @@
 	<integer>0</integer>
 	<key>ui.trackpad_pinch</key>
 	<integer>0</integer>
+	<key>ui.pointer_lock</key>
+	<true/>
 </dict>
 </plist>
