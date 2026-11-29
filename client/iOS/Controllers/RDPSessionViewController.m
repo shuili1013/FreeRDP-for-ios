@@ -1574,7 +1574,7 @@ static BOOL RDPMenuGestureEnabled(void)
 - (void)sendLockedScrollX:(float)x y:(float)y
 {
 	[self showInputDebug:[NSString stringWithFormat:@"scroll (GC%@) x=%.3f y=%.3f",
-	                                                g_uikit_scroll_while_locked ? ", ignored" : @"",
+	                                                g_uikit_scroll_while_locked ? @", ignored" : @"",
 	                                                x, y]];
 	if (g_uikit_scroll_while_locked)
 		return;
