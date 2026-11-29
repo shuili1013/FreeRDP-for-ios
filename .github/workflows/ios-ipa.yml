@@ -14,6 +14,9 @@ on:
       - ".github/workflows/ios-ipa.yml"
       - "client/iOS/**"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-26
@@ -75,6 +78,21 @@ jobs:
           name: ${{ env.IPA_NAME }}
           path: out/${{ env.IPA_NAME }}
           if-no-files-found: error
+
+      - name: Publish pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-beta-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: iFreeRDP 測試版 build ${{ github.run_number }} (iOS ${{ env.DEPLOYMENT_TARGET }}+)
+          prerelease: true
+          files: out/${{ env.IPA_NAME }}
+          body: |
+            測試版，未簽名 IPA。請用 Sideloadly / AltStore / SideStore 簽名後安裝。
+
+            - 分支：${{ github.ref_name }}
+            - Commit：${{ github.sha }}
+            - 最低 iOS：${{ env.DEPLOYMENT_TARGET }}
 
       - name: Upload build logs on failure
         if: failure()
