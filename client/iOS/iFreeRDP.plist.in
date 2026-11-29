@@ -38,6 +38,8 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>使用 Face ID 解鎖已儲存的遠端桌面帳號密碼。</string>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

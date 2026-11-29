@@ -26,6 +26,9 @@ static char kDesktopScalePrefKey;
 
 // trackpad: smooth (high resolution) wheel and pinch-to-zoom state
 static NSString *const kTrackpadPinchName = @"rdp.trackpadPinch";
+static NSString *const kPointerPressName = @"rdp.pointerPress";
+static NSString *const kTouchTapName = @"rdp.touchTap";
+static NSString *const kTouchPanName = @"rdp.touchPan";
 static const CGFloat kWheelUnitsPerPoint = 3.0f; // 120 units = one wheel notch
 static CGPoint g_scroll_remainder;
 static CGFloat g_pinch_remainder;
@@ -1176,6 +1179,33 @@ static BOOL RDPMenuGestureEnabled(void)
 	}
 }
 
+- (void)handlePointerPress:(UILongPressGestureRecognizer *)gesture
+{
+	// right clicks are handled by the secondary tap recognizer
+	if (([gesture buttonMask] & UIEventButtonMaskSecondary) && !_mouse_drag_active)
+		return;
+
+	[self moveCursorToSessionViewPosition:[gesture locationInView:_session_view]];
+
+	switch ([gesture state])
+	{
+		case UIGestureRecognizerStateBegan:
+			_has_user_moved_cursor = YES;
+			[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(YES)];
+			_mouse_drag_active = YES;
+			break;
+		case UIGestureRecognizerStateEnded:
+		case UIGestureRecognizerStateCancelled:
+		case UIGestureRecognizerStateFailed:
+			if (_mouse_drag_active)
+				[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(NO)];
+			_mouse_drag_active = NO;
+			break;
+		default:
+			break;
+	}
+}
+
 - (void)handleHover:(UIHoverGestureRecognizer *)gesture
 {
 	if ([gesture state] != UIGestureRecognizerStateBegan &&
@@ -1430,6 +1460,18 @@ static BOOL RDPMenuGestureEnabled(void)
 	if ([[gestureRecognizer name] isEqualToString:kTrackpadPinchName])
 		return NO;
 
+	// mouse / trackpad buttons go to the press recognizer; the touch tap and drag
+	// recognizers are for the touch screen only
+	BOOL indirect = ([touch type] == UITouchTypeIndirectPointer);
+	if ([[gestureRecognizer name] isEqualToString:kPointerPressName])
+	{
+		_pointer_is_indirect = indirect;
+		return indirect;
+	}
+	if (indirect && ([[gestureRecognizer name] isEqualToString:kTouchTapName] ||
+	                 [[gestureRecognizer name] isEqualToString:kTouchPanName]))
+		return NO;
+
 	// the scroll recognizer only handles pointer scroll events, never touches
 	if ([gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]] &&
 	    [(UIPanGestureRecognizer *)gestureRecognizer allowedScrollTypesMask] != 0)
@@ -1457,7 +1499,9 @@ static BOOL RDPMenuGestureEnabled(void)
     shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer
 {
 	if ([[gestureRecognizer name] isEqualToString:kTrackpadPinchName] ||
-	    [[otherGestureRecognizer name] isEqualToString:kTrackpadPinchName])
+	    [[otherGestureRecognizer name] isEqualToString:kTrackpadPinchName] ||
+	    [[gestureRecognizer name] isEqualToString:kPointerPressName] ||
+	    [[otherGestureRecognizer name] isEqualToString:kPointerPressName])
 		return YES;
 
 	BOOL panAndHold =
@@ -1750,6 +1794,7 @@ static BOOL RDPMenuGestureEnabled(void)
 	[singleTapRecognizer setNumberOfTouchesRequired:1];
 	[singleTapRecognizer setNumberOfTapsRequired:1];
 	[singleTapRecognizer setDelegate:self];
+	[singleTapRecognizer setName:kTouchTapName];
 
 	// long press gesture recognizer
 	UILongPressGestureRecognizer *longPressRecognizer = [[[UILongPressGestureRecognizer alloc]
@@ -1766,6 +1811,18 @@ static BOOL RDPMenuGestureEnabled(void)
 	[mousePanRecognizer setMinimumNumberOfTouches:1];
 	[mousePanRecognizer setMaximumNumberOfTouches:1];
 	[mousePanRecognizer setDelegate:self];
+	[mousePanRecognizer setName:kTouchPanName];
+
+	// Mouse / trackpad button: press and release go out immediately (double clicks, drags),
+	// no tap recognition delay
+	UILongPressGestureRecognizer *pointerPressRecognizer = [[[UILongPressGestureRecognizer alloc]
+	    initWithTarget:self
+	            action:@selector(handlePointerPress:)] autorelease];
+	[pointerPressRecognizer setMinimumPressDuration:0.0];
+	[pointerPressRecognizer setAllowableMovement:CGFLOAT_MAX];
+	[pointerPressRecognizer setAllowedTouchTypes:@[ @(UITouchTypeIndirectPointer) ]];
+	[pointerPressRecognizer setName:kPointerPressName];
+	[pointerPressRecognizer setDelegate:self];
 
 	// A connected mouse/trackpad moves the remote cursor absolutely while hovering.
 	UIHoverGestureRecognizer *hoverRecognizer =
@@ -1807,11 +1864,14 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	// Reserve one finger for the mouse; two fingers still pan/zoom the viewport.
 	[[_session_scrollview panGestureRecognizer] setMinimumNumberOfTouches:2];
+	// trackpad scrolling belongs to the remote session, not to the local viewport
+	[[_session_scrollview panGestureRecognizer] setAllowedScrollTypesMask:0];
 
 	// add gestures to scroll view
 	[_session_scrollview addGestureRecognizer:singleTapRecognizer];
 	[_session_scrollview addGestureRecognizer:longPressRecognizer];
 	[_session_scrollview addGestureRecognizer:mousePanRecognizer];
+	[_session_scrollview addGestureRecognizer:pointerPressRecognizer];
 	[_session_scrollview addGestureRecognizer:hoverRecognizer];
 	[_session_scrollview addGestureRecognizer:secondaryTapRecognizer];
 	[_session_scrollview addGestureRecognizer:scrollRecognizer];
@@ -1844,6 +1904,9 @@ static BOOL RDPMenuGestureEnabled(void)
 	UIPointerInteraction *pointerInteraction =
 	    [[[UIPointerInteraction alloc] initWithDelegate:self] autorelease];
 	[_session_view addInteraction:pointerInteraction];
+	UIPointerInteraction *rootPointerInteraction =
+	    [[[UIPointerInteraction alloc] initWithDelegate:self] autorelease];
+	[[self view] addInteraction:rootPointerInteraction];
 }
 
 - (void)suspendSession
