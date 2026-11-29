@@ -324,6 +324,9 @@ out_free:
 		}
 	}
 
+	if ([[self delegate] respondsToSelector:@selector(desktopScaleFactorForSession:)])
+		[self setDesktopScaleFactor:[[self delegate] desktopScaleFactorForSession:self]];
+
 	// TODO: This is a hack to ensure connections to RDVH with 16bpp don't have an odd screen
 	// resolution width
 	//       Otherwise this could result in screen corruption ..
@@ -474,6 +477,19 @@ out_free:
 	UIGraphicsEndImageContext();
 	CGImageRelease(cgImage);
 	return viewImage;
+}
+
+- (void)setDesktopScaleFactor:(UINT32)scale
+{
+	if (!_freerdp || !_freerdp->context)
+		return;
+
+	rdpSettings *settings = _freerdp->context->settings;
+	scale = MAX(100, MIN(500, scale));
+	// the device scale factor only knows these three values
+	const UINT32 device = (scale >= 180) ? 180 : ((scale >= 140) ? 140 : 100);
+	(void)freerdp_settings_set_uint32(settings, FreeRDP_DesktopScaleFactor, scale);
+	(void)freerdp_settings_set_uint32(settings, FreeRDP_DeviceScaleFactor, device);
 }
 
 - (BOOL)lastErrorIsAuthenticationFailure

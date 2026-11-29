@@ -20,7 +20,7 @@ final class AppUI: NSObject {
 		let store = BookmarkStore.shared
 
 		let connections = ConnectionsHostingController(rootView: ConnectionsView(store: store))
-		let navigation = UINavigationController(rootViewController: connections)
+		let navigation = SessionAwareNavigationController(rootViewController: connections)
 		navigation.setNavigationBarHidden(true, animated: false)
 		navigation.tabBarItem = UITabBarItem(
 			title: "連線", image: UIImage(systemName: "desktopcomputer"), tag: 0)
@@ -30,7 +30,7 @@ final class AppUI: NSObject {
 		settings.tabBarItem = UITabBarItem(
 			title: "設定", image: UIImage(systemName: "gearshape"), tag: 1)
 
-		let tabs = UITabBarController()
+		let tabs = SessionAwareTabBarController()
 		tabs.viewControllers = [navigation, settings]
 		return tabs
 	}
@@ -53,4 +53,19 @@ final class ConnectionsHostingController: UIHostingController<ConnectionsView> {
 		super.viewWillDisappear(animated)
 		BookmarkStore.shared.isListVisible = false
 	}
+}
+
+/// Lets the session view decide about the home indicator and edge gestures (full screen).
+final class SessionAwareNavigationController: UINavigationController {
+	override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
+	override var childForScreenEdgesDeferringSystemGestures: UIViewController? { topViewController }
+	override var childForStatusBarHidden: UIViewController? { topViewController }
+}
+
+final class SessionAwareTabBarController: UITabBarController {
+	override var childForHomeIndicatorAutoHidden: UIViewController? { selectedViewController }
+	override var childForScreenEdgesDeferringSystemGestures: UIViewController? {
+		selectedViewController
+	}
+	override var childForStatusBarHidden: UIViewController? { selectedViewController }
 }

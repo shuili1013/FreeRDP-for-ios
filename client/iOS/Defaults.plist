@@ -88,5 +88,11 @@
 	</dict>
 	<key>ui.avoid_screen_edges</key>
 	<true/>
+	<key>ui.menu_gesture</key>
+	<true/>
+	<key>ui.menu_gesture_duration</key>
+	<real>3</real>
+	<key>ui.desktop_scale</key>
+	<integer>0</integer>
 </dict>
 </plist>

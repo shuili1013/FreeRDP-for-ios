@@ -58,6 +58,112 @@ final class ModernUI: NSObject {
 	}
 }
 
+extension ModernUI {
+	/// Session menu opened with the three finger long press.
+	@objc(presentSessionMenuFrom:title:scale:onAction:onScale:)
+	static func presentSessionMenu(
+		from presenter: UIViewController, title: String, scale: Int,
+		onAction: @escaping (String) -> Void, onScale: @escaping (Int) -> Void
+	) {
+		weak var controller: UIViewController?
+		let view = SessionMenuView(
+			title: title, scale: scale,
+			onAction: { action in
+				controller?.dismiss(animated: true) { onAction(action) }
+			},
+			onScale: onScale,
+			onClose: { controller?.dismiss(animated: true) })
+		let host = UIHostingController(rootView: view)
+		host.modalPresentationStyle = .formSheet
+		if let sheet = host.sheetPresentationController {
+			sheet.detents = [.medium(), .large()]
+			sheet.prefersGrabberVisible = true
+		}
+		controller = host
+		presenter.present(host, animated: true)
+	}
+}
+
+let desktopScaleOptions: [Int] = [0, 100, 125, 150, 175, 200, 225, 250, 300]
+
+func desktopScaleTitle(_ value: Int) -> String {
+	value == 0 ? "自動（符合裝置）" : "\(value)%"
+}
+
+struct SessionMenuView: View {
+	let title: String
+	@State var scale: Int
+	let onAction: (String) -> Void
+	let onScale: (Int) -> Void
+	let onClose: () -> Void
+
+	private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+
+	var body: some View {
+		NavigationContainer {
+			List {
+				Section {
+					LazyVGrid(columns: columns, spacing: 12) {
+						tile("鍵盤", "keyboard", "keyboard", .blue)
+						tile("開始功能表", "square.grid.2x2", "win", .indigo)
+						tile("工作檢視", "rectangle.split.3x1", "taskview", .teal)
+						tile("Ctrl+Alt+Del", "lock.shield", "ctrlaltdel", .orange)
+						tile("回到清單", "rectangle.stack", "home", .gray)
+						tile("中斷連線", "xmark.circle", "disconnect", .red)
+					}
+					.padding(.vertical, 6)
+				}
+				.listRowBackground(Color.clear)
+				.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+
+				Section {
+					Picker(selection: $scale) {
+						ForEach(desktopScaleOptions, id: \.self) { value in
+							Text(desktopScaleTitle(value)).tag(value)
+						}
+					} label: {
+						Label("Windows 縮放比例", systemImage: "textformat.size")
+					}
+					.onChange(of: scale) { value in onScale(value) }
+				} header: {
+					Text("顯示比例")
+				} footer: {
+					Text("立即套用到這次連線。預設值可以在「設定」裡調整。")
+				}
+			}
+			.navigationTitle(title)
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .confirmationAction) {
+					Button("完成", action: onClose)
+				}
+			}
+		}
+	}
+
+	private func tile(_ title: String, _ icon: String, _ action: String, _ color: Color) -> some View {
+		Button {
+			onAction(action)
+		} label: {
+			VStack(spacing: 8) {
+				Image(systemName: icon)
+					.font(.system(size: 24, weight: .semibold))
+					.foregroundStyle(color)
+					.frame(height: 30)
+				Text(title)
+					.font(.footnote.weight(.medium))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+					.minimumScaleFactor(0.8)
+			}
+			.frame(maxWidth: .infinity, minHeight: 84)
+			.background(Color(uiColor: .secondarySystemGroupedBackground),
+			            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		}
+		.buttonStyle(.plain)
+	}
+}
+
 // MARK: - Connecting overlay
 
 struct ConnectingOverlay: View {

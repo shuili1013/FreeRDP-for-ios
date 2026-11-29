@@ -19,8 +19,16 @@
 #import "Toast+UIView.h"
 #import "ConnectionParams.h"
 #import "iFreeRDP-Swift.h"
+#include <winpr/input.h>
 
 static char kConnectingHostKey;
+static char kDesktopScalePrefKey;
+
+// three finger long press opens the session menu (instead of the classic toolbar)
+static BOOL RDPMenuGestureEnabled(void)
+{
+	return [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.menu_gesture"];
+}
 
 #define TOOLBAR_HEIGHT 44
 #define KEYBOARD_CURSOR_MARGIN 44.0
@@ -204,6 +212,16 @@ static char kConnectingHostKey;
 	return YES;
 }
 
+- (BOOL)prefersHomeIndicatorAutoHidden
+{
+	return YES;
+}
+
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures
+{
+	return UIRectEdgeAll;
+}
+
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation
 {
 	return UIStatusBarAnimationSlide;
@@ -272,6 +290,13 @@ static char kConnectingHostKey;
 - (void)viewDidAppear:(BOOL)animated
 {
 	[super viewDidAppear:animated];
+
+	[self setNeedsUpdateOfHomeIndicatorAutoHidden];
+	[self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+	[[self navigationController] setNeedsUpdateOfHomeIndicatorAutoHidden];
+	[[self navigationController] setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+	[[self tabBarController] setNeedsUpdateOfHomeIndicatorAutoHidden];
+	[[self tabBarController] setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
 
 	if (!_session_initilized)
 	{
@@ -546,7 +571,7 @@ static char kConnectingHostKey;
 	[self hideConnectingView];
 
 	// not on every bitmap change: with dynamic resolution that happens whenever the view resizes
-	[_session setToolbarVisible:YES];
+	[_session setToolbarVisible:!RDPMenuGestureEnabled()];
 	[self showSessionToolbar:[_session toolbarVisible]];
 
 	// check if session settings changed ...
@@ -1176,8 +1201,111 @@ static char kConnectingHostKey;
 
 - (void)handleSingle3FingersTap:(UITapGestureRecognizer *)gesture
 {
+	// the session menu replaces the toolbar
+	if (RDPMenuGestureEnabled())
+		return;
+
 	[_session setToolbarVisible:![_session toolbarVisible]];
 	[self showSessionToolbar:[_session toolbarVisible]];
+}
+
+- (void)handleMenuLongPress:(UILongPressGestureRecognizer *)gesture
+{
+	if ([gesture state] != UIGestureRecognizerStateBegan || !RDPMenuGestureEnabled())
+		return;
+	if ([self presentedViewController])
+		return;
+
+	UIImpactFeedbackGenerator *haptic = [[[UIImpactFeedbackGenerator alloc]
+	    initWithStyle:UIImpactFeedbackStyleMedium] autorelease];
+	[haptic impactOccurred];
+
+	__block RDPSessionViewController *blockSelf = self; // MRC: do not retain
+	[RDPModernUI presentSessionMenuFrom:self
+	    title:[_session sessionName]
+	    scale:[self desktopScalePreference]
+	    onAction:^(NSString *action) {
+		    [blockSelf performSessionMenuAction:action];
+	    }
+	    onScale:^(NSInteger scale) {
+		    [blockSelf applyDesktopScalePreference:scale];
+	    }];
+}
+
+- (void)performSessionMenuAction:(NSString *)action
+{
+	RDPKeyboard *keyboard = [RDPKeyboard getSharedRDPKeyboard];
+	if ([action isEqualToString:@"keyboard"])
+		[self toggleKeyboard:nil];
+	else if ([action isEqualToString:@"ctrlaltdel"])
+	{
+		[keyboard sendVirtualKey:VK_LCONTROL up:NO];
+		[keyboard sendVirtualKey:VK_LMENU up:NO];
+		[keyboard sendVirtualKey:(VK_DELETE | KBDEXT) up:NO];
+		[keyboard sendVirtualKey:(VK_DELETE | KBDEXT) up:YES];
+		[keyboard sendVirtualKey:VK_LMENU up:YES];
+		[keyboard sendVirtualKey:VK_LCONTROL up:YES];
+	}
+	else if ([action isEqualToString:@"win"])
+		[keyboard sendVirtualKeyCode:(VK_LWIN | KBDEXT)];
+	else if ([action isEqualToString:@"taskview"])
+	{
+		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
+		[keyboard sendVirtualKeyCode:VK_TAB];
+		[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:YES];
+	}
+	else if ([action isEqualToString:@"home"])
+		[self switchSession:nil];
+	else if ([action isEqualToString:@"disconnect"])
+		[self disconnectSession:nil];
+}
+
+#pragma mark - Display scale
+
+// 0 = automatic, otherwise the Windows scaling in percent
+- (NSInteger)desktopScalePreference
+{
+	NSNumber *pref = objc_getAssociatedObject(self, &kDesktopScalePrefKey);
+	if (pref)
+		return [pref integerValue];
+	return [[NSUserDefaults standardUserDefaults] integerForKey:@"ui.desktop_scale"];
+}
+
+- (UINT32)automaticDesktopScale
+{
+	TSXScreenOptions type = [[_session params] intForKey:@"screen_resolution_type"];
+	if (!IsFitScreenOption(type))
+		return 100;
+
+	UIScreen *screen = [[[[self view] window] windowScene] screen];
+	CGFloat scale = screen ? [screen nativeScale] : [[self traitCollection] displayScale];
+	if (scale <= 0.0f)
+		scale = 1.0f;
+	scale *= FitScreenScale(type);
+
+	// nearest 25%, like the Windows display settings
+	long percent = lroundf(scale * 4.0f) * 25;
+	return (UINT32)MAX(100, MIN(300, percent));
+}
+
+- (UINT32)desktopScaleFactorForSession:(RDPSession *)session
+{
+	NSInteger pref = [self desktopScalePreference];
+	return pref >= 100 ? (UINT32)pref : [self automaticDesktopScale];
+}
+
+- (void)applyDesktopScalePreference:(NSInteger)pref
+{
+	objc_setAssociatedObject(self, &kDesktopScalePrefKey, [NSNumber numberWithInteger:pref],
+	                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	[_session setDesktopScaleFactor:[self desktopScaleFactorForSession:_session]];
+
+	// resend the current layout so the server picks up the new scale right away
+	rdpSettings *settings = [_session getSessionParams];
+	CGSize current = CGSizeMake(freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth),
+	                            freerdp_settings_get_uint32(settings, FreeRDP_DesktopHeight));
+	_requested_remote_size = current;
+	[_session sendMonitorLayoutWithSize:current];
 }
 
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction
@@ -1555,6 +1683,17 @@ static char kConnectingHostKey;
 	[_session_scrollview addGestureRecognizer:scrollRecognizer];
 	[_session_scrollview addGestureRecognizer:doubleLongPressRecognizer];
 	[_session_scrollview addGestureRecognizer:single3FingersTapRecognizer];
+
+	// 3 finger long press: session menu (keyboard, disconnect, display scale, ...)
+	UILongPressGestureRecognizer *menuRecognizer = [[[UILongPressGestureRecognizer alloc]
+	    initWithTarget:self
+	            action:@selector(handleMenuLongPress:)] autorelease];
+	[menuRecognizer setNumberOfTouchesRequired:3];
+	double menuDelay =
+	    [[NSUserDefaults standardUserDefaults] doubleForKey:@"ui.menu_gesture_duration"];
+	[menuRecognizer setMinimumPressDuration:(menuDelay > 0.2 ? menuDelay : 3.0)];
+	[menuRecognizer setAllowableMovement:40.0];
+	[_session_scrollview addGestureRecognizer:menuRecognizer];
 
 	// Hide the system pointer over the session so only the remote cursor is visible.
 	UIPointerInteraction *pointerInteraction =

@@ -43,6 +43,7 @@ extern NSString *TSXSessionDidFailToConnectNotification;
 - (void)sessionDidSetDefaultRemoteCursor:(RDPSession *)session;
 - (void)session:(RDPSession *)session didChangeRemoteClipboardText:(NSString *)text;
 - (CGSize)sizeForFitScreenForSession:(RDPSession *)session;
+- (UINT32)desktopScaleFactorForSession:(RDPSession *)session;
 
 - (void)session:(RDPSession *)session
     requestsAuthenticationWithParams:(NSMutableDictionary *)params;
@@ -130,6 +131,9 @@ extern NSString *TSXSessionDidFailToConnectNotification;
 
 // YES if the last connection attempt failed because the server rejected the credentials
 - (BOOL)lastErrorIsAuthenticationFailure;
+
+// Windows display scaling in percent (100 - 500); used for the next monitor layout
+- (void)setDesktopScaleFactor:(UINT32)scale;
 
 // returns the session's name (usually the label of the bookmark the session was created with)
 - (NSString *)sessionName;

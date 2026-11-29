@@ -16,6 +16,9 @@ struct SettingsView: View {
 	@AppStorage("ui.invert_scrolling") private var invertScrolling = false
 	@AppStorage("ui.avoid_screen_edges") private var avoidScreenEdges = true
 	@AppStorage("security.accept_certificates") private var acceptCertificates = false
+	@AppStorage("ui.desktop_scale") private var desktopScale = 0
+	@AppStorage("ui.menu_gesture") private var menuGesture = true
+	@AppStorage("ui.menu_gesture_duration") private var menuGestureDuration = 3.0
 
 	@State private var savedLogins: [String] = []
 	@State private var certificateMessage: String?
@@ -43,6 +46,32 @@ struct SettingsView: View {
 					}
 				} header: {
 					Text("操作")
+				}
+
+				Section {
+					Picker(selection: $desktopScale) {
+						ForEach(desktopScaleOptions, id: \.self) { value in
+							Text(desktopScaleTitle(value)).tag(value)
+						}
+					} label: {
+						Label("顯示比例", systemImage: "textformat.size")
+					}
+					Toggle(isOn: $menuGesture) {
+						Label("三指長按開啟選單", systemImage: "hand.raised.fingers.spread")
+					}
+					if menuGesture {
+						Picker(selection: $menuGestureDuration) {
+							Text("1 秒").tag(1.0)
+							Text("2 秒").tag(2.0)
+							Text("3 秒").tag(3.0)
+						} label: {
+							Label("長按時間", systemImage: "timer")
+						}
+					}
+				} header: {
+					Text("連線畫面")
+				} footer: {
+					Text("顯示比例就是 Windows 的「縮放」設定，「自動」會讓文字大小接近 iPad 原生 App。連線時用三指長按開啟選單，可以叫出鍵盤、送出 Ctrl+Alt+Del、調整比例或結束連線；關閉後改用三指點一下顯示舊版工具列。")
 				}
 
 				Section {
