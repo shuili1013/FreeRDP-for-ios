@@ -53,9 +53,23 @@ jobs:
 
       - name: Build
         run: |
+          set -o pipefail
           cmake --build build/ios --config Release -- \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            -quiet
+            -quiet 2>&1 | tee build.log
+
+      - name: Report compile errors
+        if: failure()
+        run: |
+          # one annotation per chunk so the errors are visible without downloading logs
+          grep -E "error:|error\]|\*\* BUILD FAILED|Command .* failed|fatal" build.log \
+            | grep -v "^Build description" | awk '!seen[$0]++' | head -80 > errors.txt || true
+          split -l 8 errors.txt chunk_ || true
+          for f in chunk_*; do
+            [ -f "$f" ] || continue
+            msg=$(sed -e 's/%/%25/g' "$f" | awk '{printf "%s%%0A", substr($0,1,400)}')
+            echo "::error title=build errors::${msg}"
+          done
 
       - name: Package IPA
         run: |
