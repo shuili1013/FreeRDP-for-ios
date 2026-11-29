@@ -1375,6 +1375,9 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)primaryButtonDown
 {
+	[self showInputDebug:[NSString stringWithFormat:@"button DOWN (%@)%@",
+	                                                g_pointer_locked ? @"GC" : @"UIKit",
+	                                                g_tap_pending ? @" after tap" : @""]];
 	g_press_active = YES;
 	g_press_down_sent = NO;
 	g_press_moved = 0;
@@ -1422,11 +1425,17 @@ static BOOL RDPMenuGestureEnabled(void)
 		return;
 	g_press_moved += distance;
 	if (g_press_moved > kTapMoveSlop)
+	{
+		[self showInputDebug:@"moved while pressed -> drag"];
 		[self sendPrimaryPress];
+	}
 }
 
 - (void)primaryButtonUp
 {
+	[self showInputDebug:[NSString stringWithFormat:@"button UP (%@) sent=%d moved=%.0f",
+	                                                g_pointer_locked ? @"GC" : @"UIKit",
+	                                                g_press_down_sent, g_press_moved]];
 	if (!g_press_active)
 		return;
 	g_press_active = NO;
@@ -1460,6 +1469,7 @@ static BOOL RDPMenuGestureEnabled(void)
 {
 	if (!g_tap_pending)
 		return;
+	[self showInputDebug:@"tap -> click"];
 	g_tap_pending = NO;
 	[self sendPrimaryClick];
 }
