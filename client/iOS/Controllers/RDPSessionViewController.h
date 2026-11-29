@@ -74,6 +74,7 @@
 	BOOL _mouse_pan_active;
 	BOOL _long_press_active;
 	BOOL _mouse_drag_active;
+	CGPoint _pointer_press_last_location;
 	BOOL _pointer_is_indirect;
 
 	// last local clipboard change already sent to the server

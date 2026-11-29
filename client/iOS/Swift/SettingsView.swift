@@ -15,6 +15,7 @@ struct SettingsView: View {
 	@AppStorage("ui.swap_mouse_buttons") private var swapMouseButtons = false
 	@AppStorage("ui.invert_trackpad") private var invertTrackpad = false
 	@AppStorage("ui.invert_wheel") private var invertWheel = false
+	@AppStorage("ui.tap_drag") private var tapDrag = true
 	@AppStorage("ui.avoid_screen_edges") private var avoidScreenEdges = true
 	@AppStorage("security.accept_certificates") private var acceptCertificates = false
 	@AppStorage("ui.desktop_scale") private var desktopScale = 0
@@ -49,6 +50,9 @@ struct SettingsView: View {
 					}
 					Toggle(isOn: $invertWheel) {
 						Label("滑鼠滾輪反向捲動", systemImage: "computermouse")
+					}
+					Toggle(isOn: $tapDrag) {
+						Label("點兩下後拖曳", systemImage: "hand.tap")
 					}
 					Toggle(isOn: $pointerLock) {
 						Label("鎖定指標", systemImage: "cursorarrow.rays")
@@ -92,7 +96,7 @@ struct SettingsView: View {
 				} header: {
 					Text("操作")
 				} footer: {
-					Text("預設觸控板跟 iPad 一樣（手指往上推，頁面往上走），滑鼠滾輪跟 Windows 一樣；不習慣再各自打開反向。")
+					Text("預設觸控板跟 iPad 一樣（手指往上推，頁面往上走），滑鼠滾輪跟 Windows 一樣；不習慣再各自打開反向。「點兩下後拖曳」跟 Windows 筆電觸控板一樣：輕點一下再馬上按住就能拖曳；代價是單擊會晚約 0.25 秒送出。")
 					Text("巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。「鎖定指標」會完全隱藏 iPad 指標（螢幕邊緣也不會出現），需要全螢幕使用；開啟時捏合縮放無法使用。")
 				}
 

@@ -43,6 +43,22 @@ static CGPoint g_locked_scroll_remainder;
 // (range limited) scroll values are not used at all
 static BOOL g_uikit_scroll_while_locked;
 
+// Tap-and-drag like a Windows touchpad: a quick tap is held back briefly; if the next press
+// follows right away it becomes one press-and-drag instead of "click, then press".
+static const NSTimeInterval kTapHoldDelay = 0.18;   // longer press = real press, send at once
+static const NSTimeInterval kTapPendingDelay = 0.25; // wait this long for a follow-up press
+static const CGFloat kTapMoveSlop = 6.0;            // moving this far while pressed = drag
+static BOOL g_press_active;
+static BOOL g_press_down_sent;
+static BOOL g_tap_pending;
+static BOOL g_second_press;
+static CGFloat g_press_moved;
+
+static BOOL RDPTapDragEnabled(void)
+{
+	return [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.tap_drag"];
+}
+
 static NSString *const kWheelScrollName = @"rdp.wheelScroll";
 
 static double RDPDefaultDouble(NSString *key, double fallback)
@@ -387,6 +403,13 @@ static BOOL RDPMenuGestureEnabled(void)
 	// reset all modifier keys on rdp keyboard
 	[[RDPKeyboard getSharedRDPKeyboard] reset];
 	[self detachMice];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self
+	                                         selector:@selector(flushPendingTap)
+	                                           object:nil];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self
+	                                         selector:@selector(primaryHoldTimeout)
+	                                           object:nil];
+	g_tap_pending = g_press_active = g_press_down_sent = g_second_press = NO;
 
 	// hide toolbar and keyboard
 	[self showSessionToolbar:NO];
@@ -1230,14 +1253,23 @@ static BOOL RDPMenuGestureEnabled(void)
 	{
 		case UIGestureRecognizerStateBegan:
 			_has_user_moved_cursor = YES;
-			[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(YES)];
+			_pointer_press_last_location = [gesture locationInView:_session_view];
+			[self primaryButtonDown];
 			_mouse_drag_active = YES;
 			break;
+		case UIGestureRecognizerStateChanged:
+		{
+			CGPoint location = [gesture locationInView:_session_view];
+			[self primaryButtonMoved:hypot(location.x - _pointer_press_last_location.x,
+			                               location.y - _pointer_press_last_location.y)];
+			_pointer_press_last_location = location;
+			break;
+		}
 		case UIGestureRecognizerStateEnded:
 		case UIGestureRecognizerStateCancelled:
 		case UIGestureRecognizerStateFailed:
 			if (_mouse_drag_active)
-				[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(NO)];
+				[self primaryButtonUp];
 			_mouse_drag_active = NO;
 			break;
 		default:
@@ -1337,6 +1369,105 @@ static BOOL RDPMenuGestureEnabled(void)
 		                                             position:position]];
 		g_scroll_remainder.x -= horizontal;
 	}
+}
+
+#pragma mark - Primary button (tap and drag)
+
+- (void)primaryButtonDown
+{
+	g_press_active = YES;
+	g_press_down_sent = NO;
+	g_press_moved = 0;
+
+	if (g_tap_pending)
+	{
+		// second press right after a tap: no click for the tap, this press decides
+		[NSObject cancelPreviousPerformRequestsWithTarget:self
+		                                         selector:@selector(flushPendingTap)
+		                                           object:nil];
+		g_tap_pending = NO;
+		g_second_press = YES;
+	}
+	else
+		g_second_press = NO;
+
+	if (!RDPTapDragEnabled())
+	{
+		[self sendPrimaryPress];
+		return;
+	}
+	[self performSelector:@selector(primaryHoldTimeout) withObject:nil afterDelay:kTapHoldDelay];
+}
+
+- (void)sendPrimaryPress
+{
+	[NSObject cancelPreviousPerformRequestsWithTarget:self
+	                                         selector:@selector(primaryHoldTimeout)
+	                                           object:nil];
+	if (g_press_down_sent)
+		return;
+	g_press_down_sent = YES;
+	[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(YES)];
+}
+
+- (void)primaryHoldTimeout
+{
+	if (g_press_active)
+		[self sendPrimaryPress];
+}
+
+- (void)primaryButtonMoved:(CGFloat)distance
+{
+	if (!g_press_active || g_press_down_sent)
+		return;
+	g_press_moved += distance;
+	if (g_press_moved > kTapMoveSlop)
+		[self sendPrimaryPress];
+}
+
+- (void)primaryButtonUp
+{
+	if (!g_press_active)
+		return;
+	g_press_active = NO;
+	[NSObject cancelPreviousPerformRequestsWithTarget:self
+	                                         selector:@selector(primaryHoldTimeout)
+	                                           object:nil];
+
+	if (g_press_down_sent)
+	{
+		g_press_down_sent = NO;
+		g_second_press = NO;
+		[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(NO)];
+		return;
+	}
+
+	if (g_second_press)
+	{
+		// two quick taps: a double click
+		g_second_press = NO;
+		[self sendPrimaryClick];
+		[self sendPrimaryClick];
+		return;
+	}
+
+	// a quick tap: wait whether a press follows (tap and drag)
+	g_tap_pending = YES;
+	[self performSelector:@selector(flushPendingTap) withObject:nil afterDelay:kTapPendingDelay];
+}
+
+- (void)flushPendingTap
+{
+	if (!g_tap_pending)
+		return;
+	g_tap_pending = NO;
+	[self sendPrimaryClick];
+}
+
+- (void)sendPrimaryClick
+{
+	[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(YES)];
+	[self sendMouseButtonEvent:GetLeftMouseButtonClickEvent(NO)];
 }
 
 - (void)handleWheel:(UIPanGestureRecognizer *)gesture
@@ -1519,12 +1650,17 @@ static BOOL RDPMenuGestureEnabled(void)
 			gain *= MAX(0.6, MIN(2.5, 0.6 + magnitude * 0.12));
 		}
 		[blockSelf moveCursorByViewportDelta:CGPointMake(deltaX * gain, -deltaY * gain)];
+		[blockSelf primaryButtonMoved:hypot(deltaX * gain, deltaY * gain)];
 	}];
 
 	[[input leftButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
 	                                               BOOL pressed) {
-		if (g_pointer_locked)
-			[blockSelf sendMouseButtonEvent:GetLeftMouseButtonClickEvent(pressed)];
+		if (!g_pointer_locked)
+			return;
+		if (pressed)
+			[blockSelf primaryButtonDown];
+		else
+			[blockSelf primaryButtonUp];
 	}];
 	[[input rightButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
 	                                                BOOL pressed) {

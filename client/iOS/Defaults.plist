@@ -100,6 +100,8 @@
 	<true/>
 	<key>ui.fn_layer</key>
 	<true/>
+	<key>ui.tap_drag</key>
+	<true/>
 	<key>ui.input_debug</key>
 	<false/>
 	<key>ui.pointer_speed</key>
