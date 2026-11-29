@@ -1,0 +1,87 @@
+name: ios-ipa
+# Builds an unsigned iFreeRDP.ipa for real iOS devices (arm64).
+# The IPA must be signed when installing (Sideloadly, AltStore, SideStore, ...).
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_target:
+        description: "Minimum iOS version"
+        required: true
+        default: "18.0"
+  push:
+    branches: [ ios-ipa-build ]
+    paths:
+      - ".github/workflows/ios-ipa.yml"
+      - "client/iOS/**"
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      DEPLOYMENT_TARGET: ${{ github.event.inputs.deployment_target || '18.0' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+
+      - name: Install build tools
+        run: brew install autoconf automake libtool meson nasm pkg-config || true
+
+      - name: Configure
+        run: |
+          cmake -S client/iOS -B build/ios \
+            -G Xcode \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/ios.toolchain.cmake" \
+            -DPLATFORM=OS64 \
+            -DDEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CONFIGURATION_TYPES=Release \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY=""
+
+      - name: Build
+        run: |
+          cmake --build build/ios --config Release -- \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/ios -type d -name 'iFreeRDP.app' -path '*Release-iphoneos*' | head -1)
+          [ -z "$APP" ] && APP=$(find build/ios -type d -name 'iFreeRDP.app' | head -1)
+          echo "App bundle: $APP"
+          test -n "$APP"
+          ls -la "$APP" "$APP/Frameworks" || true
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist" || echo dev)
+          NAME="iFreeRDP-${VERSION}-ios${DEPLOYMENT_TARGET}-unsigned.ipa"
+          (cd out && zip -qry "$NAME" Payload)
+          echo "IPA_NAME=$NAME" >> "$GITHUB_ENV"
+          ls -la out
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IPA_NAME }}
+          path: out/${{ env.IPA_NAME }}
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/ios/**/*.log
+            build/ios/CMakeCache.txt
+          if-no-files-found: ignore
