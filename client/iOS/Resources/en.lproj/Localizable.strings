@@ -431,6 +431,13 @@
 "功能鍵觸發鍵" = "Function Key Layer";
 "按鍵測試" = "Key Tester";
 "鍵盤" = "Keyboard";
-"按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。" = "Hold the trigger and press 1–0, - and = for F1–F12, ` for Esc, Delete for forward delete, the arrows for Home / End / Page Up / Page Down and P for Print Screen. If Globe does nothing, iPadOS keeps it for itself: use Control + Option. The Key Tester shows which keys reach the app.";
+"按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen，⌘＋空白鍵送出 Win＋空白鍵（切換輸入法）。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。" = "Hold the trigger and press 1–0, - and = for F1–F12, ` for Esc, Delete for forward delete, the arrows for Home / End / Page Up / Page Down P for Print Screen and ⌘ + Space for Win + Space (switch input method). If Globe does nothing, iPadOS keeps it for itself: use Control + Option. The Key Tester shows which keys reach the app.";
 "按下外接鍵盤上的任何按鍵…" = "Press any key on the hardware keyboard…";
 "沒有出現在這裡的按鍵（例如被 iPadOS 拿去用的組合鍵）也無法傳到 Windows。" = "Keys that don't show up here (for example shortcuts iPadOS keeps for itself) can't reach Windows either.";
+"指標速度" = "Pointer Speed";
+"指標加速" = "Pointer Acceleration";
+"捲動速度" = "Scrolling Speed";
+"音訊" = "Audio";
+"在這台裝置播放" = "Play on This Device";
+"留在遠端電腦" = "Play on Remote Computer";
+"不播放" = "Don't Play";

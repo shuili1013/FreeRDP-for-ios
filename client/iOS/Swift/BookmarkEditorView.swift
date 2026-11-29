@@ -239,6 +239,16 @@ struct BookmarkEditorView: View {
 				}
 
 				Section {
+					Picker(selection: draft.int("audio_mode")) {
+						Text("在這台裝置播放").tag(0)
+						Text("留在遠端電腦").tag(1)
+						Text("不播放").tag(2)
+					} label: {
+						Label("音訊", systemImage: "speaker.wave.2")
+					}
+				}
+
+				Section {
 					NavigationLink {
 						PerformanceSettingsView(draft: draft, prefix: "")
 							.navigationTitle("效能")

@@ -20,6 +20,9 @@ struct SettingsView: View {
 	@AppStorage("ui.trackpad_pinch") private var trackpadPinch = 0
 	@AppStorage("ui.pointer_lock") private var pointerLock = true
 	@AppStorage("ui.fn_layer_trigger") private var fnLayerTrigger = 0
+	@AppStorage("ui.pointer_speed") private var pointerSpeed = 1.6
+	@AppStorage("ui.pointer_acceleration") private var pointerAcceleration = true
+	@AppStorage("ui.wheel_speed") private var wheelSpeed = 1.0
 	@AppStorage("ui.menu_gesture") private var menuGesture = true
 	@AppStorage("ui.menu_gesture_duration") private var menuGestureDuration = 3.0
 
@@ -44,6 +47,31 @@ struct SettingsView: View {
 					}
 					Toggle(isOn: $pointerLock) {
 						Label("鎖定指標", systemImage: "cursorarrow.rays")
+					}
+					if pointerLock {
+						VStack(alignment: .leading, spacing: 6) {
+							HStack {
+								Label("指標速度", systemImage: "speedometer")
+								Spacer()
+								Text(String(format: "%.1f×", pointerSpeed))
+									.foregroundStyle(.secondary)
+									.monospacedDigit()
+							}
+							Slider(value: $pointerSpeed, in: 0.5...4.0, step: 0.1)
+						}
+						Toggle(isOn: $pointerAcceleration) {
+							Label("指標加速", systemImage: "hare")
+						}
+					}
+					VStack(alignment: .leading, spacing: 6) {
+						HStack {
+							Label("捲動速度", systemImage: "scroll")
+							Spacer()
+							Text(String(format: "%.1f×", wheelSpeed))
+								.foregroundStyle(.secondary)
+								.monospacedDigit()
+						}
+						Slider(value: $wheelSpeed, in: 0.25...2.0, step: 0.25)
 					}
 					Picker(selection: $trackpadPinch) {
 						Text("Windows 縮放（Ctrl＋滾輪）").tag(0)
@@ -104,7 +132,7 @@ struct SettingsView: View {
 				} header: {
 					Text("鍵盤")
 				} footer: {
-					Text("按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。")
+					Text("按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen，⌘＋空白鍵送出 Win＋空白鍵（切換輸入法）。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。")
 				}
 
 				Section {

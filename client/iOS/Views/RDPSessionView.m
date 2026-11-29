@@ -543,6 +543,23 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 		UIKeyModifierFlags flags = key.modifierFlags;
 		BOOL ctrlOption = (flags & UIKeyModifierControl) && (flags & UIKeyModifierAlternate);
 		BOOL layer = (trigger == 0 && g_globe_down) || (trigger == 1 && ctrlOption);
+		// trigger + Cmd + Space -> Win + Space (switch input method; Cmd+Space is Spotlight)
+		if (!up && layer && key.keyCode == UIKeyboardHIDUsageKeyboardSpacebar &&
+		    (flags & UIKeyModifierCommand))
+		{
+			if (trigger == 1)
+			{
+				[keyboard sendVirtualKey:VK_LCONTROL up:YES];
+				[keyboard sendVirtualKey:(VK_RCONTROL | KBDEXT) up:YES];
+				[keyboard sendVirtualKey:VK_LMENU up:YES];
+				[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
+			}
+			[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
+			[keyboard sendVirtualKey:VK_SPACE up:NO];
+			[g_layer_keys_down setObject:[NSNumber numberWithInt:VK_SPACE] forKey:code];
+			continue;
+		}
+
 		int layerVK = (!up && layer) ? LayerVKFromHIDUsage(key.keyCode) : 0;
 		if (layerVK != 0)
 		{

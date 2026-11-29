@@ -87,6 +87,14 @@ static BOOL ios_events_handle_event(mfInfo *mfi, NSDictionary *event_description
 			NSLog(@"%s: MouseEvent failed.", __func__);
 		}
 	}
+	else if ([event_type isEqualToString:@"xmouse"])
+	{
+		if (!freerdp_input_send_extended_mouse_event(
+		        input, [[event_description objectForKey:@"flags"] unsignedShortValue],
+		        [[event_description objectForKey:@"coord_x"] unsignedShortValue],
+		        [[event_description objectForKey:@"coord_y"] unsignedShortValue]))
+			NSLog(@"%s: ExtendedMouseEvent failed.", __func__);
+	}
 	else if ([event_type isEqualToString:@"keyboard"])
 	{
 		if ([[event_description objectForKey:@"subtype"] isEqualToString:@"scancode"])

@@ -18,6 +18,7 @@
 #import "Bookmark.h"
 #import "ConnectionParams.h"
 #import <freerdp/error.h>
+#import <AVFoundation/AVFoundation.h>
 
 NSString *TSXSessionDidDisconnectNotification = @"TSXSessionDidDisconnect";
 NSString *TSXSessionDidFailToConnectNotification = @"TSXSessionDidFailToConnect";
@@ -111,6 +112,23 @@ static void freeArguments(int argc, char **argv)
 
 	if (!addArgument(&argc, &argv, "/relax-order-checks"))
 		goto out_free;
+
+	// Audio: 0 = play on this device (default), 1 = leave on the remote computer, 2 = off
+	switch ([_params intForKey:@"audio_mode"])
+	{
+		case 1:
+			if (!addArgument(&argc, &argv, "/audio-mode:1"))
+				goto out_free;
+			break;
+		case 2:
+			if (!addArgument(&argc, &argv, "/audio-mode:2"))
+				goto out_free;
+			break;
+		default:
+			if (!addArgument(&argc, &argv, "/sound:sys:ios"))
+				goto out_free;
+			break;
+	}
 
 	// With the default network auto-detection the server picks the visual experience itself and
 	// ignores the wallpaper / theme / animation choices below; LAN keeps them under user control.
@@ -339,6 +357,17 @@ out_free:
 	{
 		const UINT32 w = freerdp_settings_get_uint32(settings, FreeRDP_DesktopWidth) & (~1);
 		(void)freerdp_settings_set_uint32(settings, FreeRDP_DesktopWidth, w);
+	}
+
+	// remote audio plays like media: also with the silent switch on
+	if ([_params intForKey:@"audio_mode"] == 0)
+	{
+		AVAudioSession *audio = [AVAudioSession sharedInstance];
+		[audio setCategory:AVAudioSessionCategoryPlayback
+		              mode:AVAudioSessionModeDefault
+		           options:AVAudioSessionCategoryOptionMixWithOthers
+		             error:nil];
+		[audio setActive:YES error:nil];
 	}
 
 	[self performSelectorInBackground:@selector(runSession) withObject:nil];

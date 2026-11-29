@@ -100,5 +100,11 @@
 	<true/>
 	<key>ui.fn_layer_trigger</key>
 	<integer>0</integer>
+	<key>ui.pointer_speed</key>
+	<real>1.6</real>
+	<key>ui.pointer_acceleration</key>
+	<true/>
+	<key>ui.wheel_speed</key>
+	<real>1</real>
 </dict>
 </plist>

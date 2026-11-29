@@ -40,6 +40,20 @@ static BOOL g_pinch_ctrl_down;
 static BOOL g_pointer_locked;
 static CGPoint g_locked_scroll_remainder;
 
+static NSString *const kWheelScrollName = @"rdp.wheelScroll";
+
+static double RDPDefaultDouble(NSString *key, double fallback)
+{
+	id value = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+	return value ? [value doubleValue] : fallback;
+}
+
+// one wheel notch in RDP units (120 = Windows standard), scaled by the wheel speed setting
+static int RDPWheelNotch(void)
+{
+	return (int)MAX(15.0, MIN(255.0, 120.0 * RDPDefaultDouble(@"ui.wheel_speed", 1.0)));
+}
+
 static BOOL RDPPointerLockEnabled(void)
 {
 	return [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.pointer_lock"];
@@ -1203,8 +1217,8 @@ static BOOL RDPMenuGestureEnabled(void)
 	if (g_pointer_locked)
 		return;
 
-	// right clicks are handled by the secondary tap recognizer
-	if (([gesture buttonMask] & UIEventButtonMaskSecondary) && !_mouse_drag_active)
+	// right, middle and side buttons have their own recognizers
+	if (([gesture buttonMask] & ~UIEventButtonMaskPrimary) && !_mouse_drag_active)
 		return;
 
 	[self moveCursorToSessionViewPosition:[gesture locationInView:_session_view]];
@@ -1283,8 +1297,9 @@ static BOOL RDPMenuGestureEnabled(void)
 	// same direction convention as before: moving down/right scrolls towards the end
 	CGFloat direction =
 	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
-	g_scroll_remainder.y += -translation.y * kWheelUnitsPerPoint * direction;
-	g_scroll_remainder.x += translation.x * kWheelUnitsPerPoint * direction;
+	CGFloat speed = RDPDefaultDouble(@"ui.wheel_speed", 1.0);
+	g_scroll_remainder.y += -translation.y * kWheelUnitsPerPoint * direction * speed;
+	g_scroll_remainder.x += translation.x * kWheelUnitsPerPoint * direction * speed;
 
 	CGPoint position = [self currentCursorViewPosition];
 	int vertical = (int)MAX(-255.0f, MIN(255.0f, g_scroll_remainder.y));
@@ -1317,6 +1332,66 @@ static BOOL RDPMenuGestureEnabled(void)
 		                                             position:position]];
 		g_scroll_remainder.x -= horizontal;
 	}
+}
+
+- (void)handleWheel:(UIPanGestureRecognizer *)gesture
+{
+	if (g_pointer_locked)
+		return;
+	if ([gesture state] != UIGestureRecognizerStateBegan &&
+	    [gesture state] != UIGestureRecognizerStateChanged)
+		return;
+
+	CGPoint translation = [gesture translationInView:_session_view];
+	[gesture setTranslation:CGPointZero inView:_session_view];
+	[self sendWheelNotchesX:(translation.x > 0) - (translation.x < 0)
+	                      y:(translation.y > 0) - (translation.y < 0)];
+}
+
+// x / y: +1 / -1 per notch in view direction (down / right = towards the end)
+- (void)sendWheelNotchesX:(int)x y:(int)y
+{
+	int direction = [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1 : 1;
+	int notch = RDPWheelNotch();
+	CGPoint position = [self currentCursorViewPosition];
+	if (y != 0)
+		[_session sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(
+		                                                                PTR_FLAGS_WHEEL,
+		                                                                -y * direction * notch)
+		                                                   position:position]];
+	if (x != 0)
+		[_session sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(
+		                                                                PTR_FLAGS_HWHEEL,
+		                                                                x * direction * notch)
+		                                                   position:position]];
+}
+
+- (void)sendExtendedButton:(UINT16)button down:(BOOL)down
+{
+	CGPoint remote = [self remotePositionForSessionViewPosition:[self currentCursorViewPosition]];
+	UINT16 flags = button | (down ? PTR_XFLAGS_DOWN : 0);
+	[_session sendInputEvent:@{
+		@"type" : @"xmouse",
+		@"flags" : [NSNumber numberWithUnsignedShort:flags],
+		@"coord_x" : [NSNumber numberWithUnsignedShort:(UINT16)lrintf(remote.x)],
+		@"coord_y" : [NSNumber numberWithUnsignedShort:(UINT16)lrintf(remote.y)]
+	}];
+}
+
+- (void)handleBackButton:(UITapGestureRecognizer *)gesture
+{
+	if (g_pointer_locked)
+		return;
+	[self sendExtendedButton:PTR_XFLAGS_BUTTON1 down:YES];
+	[self sendExtendedButton:PTR_XFLAGS_BUTTON1 down:NO];
+}
+
+- (void)handleForwardButton:(UITapGestureRecognizer *)gesture
+{
+	if (g_pointer_locked)
+		return;
+	[self sendExtendedButton:PTR_XFLAGS_BUTTON2 down:YES];
+	[self sendExtendedButton:PTR_XFLAGS_BUTTON2 down:NO];
 }
 
 // Trackpad pinch: Ctrl + wheel on the remote side (zoom in browsers, Office, ...)
@@ -1428,8 +1503,15 @@ static BOOL RDPMenuGestureEnabled(void)
 	[input setMouseMovedHandler:^(GCMouseInput *mouseInput, float deltaX, float deltaY) {
 		if (!g_pointer_locked || ![blockSelf isViewLoaded])
 			return;
-		// GameController reports y upwards
-		[blockSelf moveCursorByViewportDelta:CGPointMake(deltaX, -deltaY)];
+		// GameController reports y upwards; apply the pointer speed / acceleration settings
+		double speed = RDPDefaultDouble(@"ui.pointer_speed", 1.6);
+		double gain = speed;
+		if ([[NSUserDefaults standardUserDefaults] boolForKey:@"ui.pointer_acceleration"])
+		{
+			double magnitude = hypot(deltaX, deltaY);
+			gain *= MAX(0.6, MIN(2.5, 0.6 + magnitude * 0.12));
+		}
+		[blockSelf moveCursorByViewportDelta:CGPointMake(deltaX * gain, -deltaY * gain)];
 	}];
 
 	[[input leftButton] setPressedChangedHandler:^(GCControllerButtonInput *button, float value,
@@ -1453,6 +1535,17 @@ static BOOL RDPMenuGestureEnabled(void)
 			return;
 		[blockSelf sendLockedScrollX:x y:y];
 	}];
+
+	NSArray<GCControllerButtonInput *> *aux = [input auxiliaryButtons];
+	for (NSUInteger index = 0; index < [aux count] && index < 2; index++)
+	{
+		UINT16 xbutton = (index == 0) ? PTR_XFLAGS_BUTTON1 : PTR_XFLAGS_BUTTON2;
+		[[aux objectAtIndex:index]
+		    setPressedChangedHandler:^(GCControllerButtonInput *button, float value, BOOL pressed) {
+			    if (g_pointer_locked)
+				    [blockSelf sendExtendedButton:xbutton down:pressed];
+		    }];
+	}
 }
 
 - (void)detachMice
@@ -1465,12 +1558,35 @@ static BOOL RDPMenuGestureEnabled(void)
 		[[input rightButton] setPressedChangedHandler:nil];
 		[[input middleButton] setPressedChangedHandler:nil];
 		[[input scroll] setValueChangedHandler:nil];
+		for (GCControllerButtonInput *button in [input auxiliaryButtons])
+			[button setPressedChangedHandler:nil];
 	}
 	g_pointer_locked = NO;
 }
 
 - (void)sendLockedScrollX:(float)x y:(float)y
 {
+	// a notched wheel reports whole steps (1, 2, ...): one Windows notch each;
+	// trackpads and free spinning / thumb wheels report fractions: smooth scrolling
+	BOOL notchedY = fabsf(y) >= 1.0f && fabsf(y - roundf(y)) < 0.001f;
+	BOOL notchedX = fabsf(x) >= 1.0f && fabsf(x - roundf(x)) < 0.001f;
+	if (notchedY || notchedX)
+	{
+		// GameController: y up / x right are positive -> view direction
+		int stepsY = notchedY ? -(int)roundf(y) : 0;
+		int stepsX = notchedX ? (int)roundf(x) : 0;
+		for (int i = 0; i < abs(stepsY); i++)
+			[self sendWheelNotchesX:0 y:(stepsY > 0 ? 1 : -1)];
+		for (int i = 0; i < abs(stepsX); i++)
+			[self sendWheelNotchesX:(stepsX > 0 ? 1 : -1) y:0];
+		if (notchedY)
+			y = 0;
+		if (notchedX)
+			x = 0;
+		if (x == 0 && y == 0)
+			return;
+	}
+
 	CGFloat direction =
 	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
 	g_locked_scroll_remainder.y += y * kWheelUnitsPerPoint * direction;
@@ -2020,8 +2136,30 @@ static BOOL RDPMenuGestureEnabled(void)
 	UIPanGestureRecognizer *scrollRecognizer =
 	    [[[UIPanGestureRecognizer alloc] initWithTarget:self
 	                                             action:@selector(handleScroll:)] autorelease];
-	[scrollRecognizer setAllowedScrollTypesMask:UIScrollTypeMaskAll];
+	[scrollRecognizer setAllowedScrollTypesMask:UIScrollTypeMaskContinuous];
 	[scrollRecognizer setDelegate:self];
+
+	// a notched mouse wheel: every step is one Windows wheel notch
+	UIPanGestureRecognizer *wheelRecognizer =
+	    [[[UIPanGestureRecognizer alloc] initWithTarget:self
+	                                             action:@selector(handleWheel:)] autorelease];
+	[wheelRecognizer setAllowedScrollTypesMask:UIScrollTypeMaskDiscrete];
+	[wheelRecognizer setName:kWheelScrollName];
+	[wheelRecognizer setDelegate:self];
+	[_session_scrollview addGestureRecognizer:wheelRecognizer];
+
+	// mouse back / forward buttons (when the pointer is not locked)
+	for (NSInteger number = 4; number <= 5; number++)
+	{
+		UITapGestureRecognizer *sideButton = [[[UITapGestureRecognizer alloc]
+		    initWithTarget:self
+		            action:(number == 4 ? @selector(handleBackButton:)
+		                                : @selector(handleForwardButton:))] autorelease];
+		[sideButton setButtonMaskRequired:UIEventButtonMaskForButtonNumber(number)];
+		[sideButton setAllowedTouchTypes:@[ @(UITouchTypeIndirectPointer) ]];
+		[sideButton setDelegate:self];
+		[_session_scrollview addGestureRecognizer:sideButton];
+	}
 
 	// double long press gesture recognizer
 	UILongPressGestureRecognizer *doubleLongPressRecognizer = [[[UILongPressGestureRecognizer alloc]
