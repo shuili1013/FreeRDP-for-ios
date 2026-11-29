@@ -444,3 +444,6 @@
 "Control＋Option 功能鍵" = "Control + Option Function Keys";
 "顯示輸入除錯資訊" = "Show Input Debug Info";
 "按住 Control＋Option 再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen，空白鍵送出 Win＋空白鍵（切換輸入法）。" = "Hold Control + Option and press 1–0, - and = for F1–F12, ` for Esc, Delete for forward delete, the arrows for Home / End / Page Up / Page Down, P for Print Screen and Space for Win + Space (switch input method).";
+"觸控板反向捲動" = "Invert Trackpad Scrolling";
+"滑鼠滾輪反向捲動" = "Invert Mouse Wheel";
+"預設觸控板跟 iPad 一樣（手指往上推，頁面往上走），滑鼠滾輪跟 Windows 一樣；不習慣再各自打開反向。" = "By default the trackpad scrolls like on the iPad (push up, the page moves up) and the mouse wheel like on Windows. Invert either one if you prefer.";

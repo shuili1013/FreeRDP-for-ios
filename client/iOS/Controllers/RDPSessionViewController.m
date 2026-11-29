@@ -1301,7 +1301,7 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	// same direction convention as before: moving down/right scrolls towards the end
 	CGFloat direction =
-	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
+	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_trackpad"] ? 1.0f : -1.0f;
 	CGFloat speed = RDPDefaultDouble(@"ui.wheel_speed", 1.0);
 	g_scroll_remainder.y += -translation.y * kWheelUnitsPerPoint * direction * speed;
 	g_scroll_remainder.x += translation.x * kWheelUnitsPerPoint * direction * speed;
@@ -1358,7 +1358,7 @@ static BOOL RDPMenuGestureEnabled(void)
 // x / y: +1 / -1 per notch in view direction (down / right = towards the end)
 - (void)sendWheelNotchesX:(int)x y:(int)y
 {
-	int direction = [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1 : 1;
+	int direction = [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_wheel"] ? -1 : 1;
 	int notch = RDPWheelNotch();
 	CGPoint position = [self currentCursorViewPosition];
 	if (y != 0)
@@ -1601,7 +1601,7 @@ static BOOL RDPMenuGestureEnabled(void)
 	}
 
 	CGFloat direction =
-	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
+	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_trackpad"] ? 1.0f : -1.0f;
 	g_locked_scroll_remainder.y += y * kWheelUnitsPerPoint * direction;
 	g_locked_scroll_remainder.x += -x * kWheelUnitsPerPoint * direction;
 

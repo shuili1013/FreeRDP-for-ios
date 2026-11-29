@@ -13,7 +13,8 @@ struct SettingsView: View {
 	@ObservedObject var store: BookmarkStore
 
 	@AppStorage("ui.swap_mouse_buttons") private var swapMouseButtons = false
-	@AppStorage("ui.invert_scrolling") private var invertScrolling = false
+	@AppStorage("ui.invert_trackpad") private var invertTrackpad = false
+	@AppStorage("ui.invert_wheel") private var invertWheel = false
 	@AppStorage("ui.avoid_screen_edges") private var avoidScreenEdges = true
 	@AppStorage("security.accept_certificates") private var acceptCertificates = false
 	@AppStorage("ui.desktop_scale") private var desktopScale = 0
@@ -43,8 +44,11 @@ struct SettingsView: View {
 					Toggle(isOn: $swapMouseButtons) {
 						Label("對調滑鼠左右鍵", systemImage: "computermouse")
 					}
-					Toggle(isOn: $invertScrolling) {
-						Label("反向捲動", systemImage: "arrow.up.arrow.down")
+					Toggle(isOn: $invertTrackpad) {
+						Label("觸控板反向捲動", systemImage: "rectangle.and.hand.point.up.left")
+					}
+					Toggle(isOn: $invertWheel) {
+						Label("滑鼠滾輪反向捲動", systemImage: "computermouse")
 					}
 					Toggle(isOn: $pointerLock) {
 						Label("鎖定指標", systemImage: "cursorarrow.rays")
@@ -88,6 +92,7 @@ struct SettingsView: View {
 				} header: {
 					Text("操作")
 				} footer: {
+					Text("預設觸控板跟 iPad 一樣（手指往上推，頁面往上走），滑鼠滾輪跟 Windows 一樣；不習慣再各自打開反向。")
 					Text("巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。「鎖定指標」會完全隱藏 iPad 指標（螢幕邊緣也不會出現），需要全螢幕使用；開啟時捏合縮放無法使用。")
 				}
 
