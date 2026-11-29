@@ -421,3 +421,7 @@
 "高彩（15 位元）" = "High Color (15-bit)";
 "高彩（16 位元）" = "High Color (16-bit)";
 "點右上角的 ＋ 新增一台電腦，或在上方輸入主機位址快速連線。" = "Tap + to add a computer, or enter a host above to quick connect.";
+"Windows 縮放（Ctrl＋滾輪）" = "Windows Zoom (Ctrl + Wheel)";
+"放大 iPad 上的畫面" = "Zoom the View on iPad";
+"觸控板捏合" = "Trackpad Pinch";
+"巧控鍵盤觸控板：雙指上下左右滑動可以平順捲動，捏合可以縮放。三指、四指手勢由 iPadOS 使用，無法傳到 Windows。" = "Magic Keyboard trackpad: swipe with two fingers in any direction to scroll smoothly, pinch to zoom. Three- and four-finger gestures are used by iPadOS and can't reach Windows.";

@@ -24,6 +24,22 @@
 static char kConnectingHostKey;
 static char kDesktopScalePrefKey;
 
+// trackpad: smooth (high resolution) wheel and pinch-to-zoom state
+static NSString *const kTrackpadPinchName = @"rdp.trackpadPinch";
+static const CGFloat kWheelUnitsPerPoint = 3.0f; // 120 units = one wheel notch
+static CGPoint g_scroll_remainder;
+static CGFloat g_pinch_remainder;
+static CGFloat g_pinch_last_scale;
+static BOOL g_pinch_ctrl_down;
+
+// RDP wheel rotation is a 9 bit two's complement value (sign in PTR_FLAGS_WHEEL_NEGATIVE)
+static int RDPWheelFlags(int base, int value)
+{
+	if (value < 0)
+		return base | ((0x200 + value) & 0x1FF);
+	return base | (value & 0xFF);
+}
+
 // three finger long press opens the session menu (instead of the classic toolbar)
 static BOOL RDPMenuGestureEnabled(void)
 {
@@ -1199,14 +1215,97 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)handleScroll:(UIPanGestureRecognizer *)gesture
 {
-	CGFloat delta = [gesture translationInView:_session_view].y;
-	if (fabs(delta) < GetScrollGestureDelta())
+	if ([gesture state] == UIGestureRecognizerStateBegan)
+		g_scroll_remainder = CGPointZero;
+	if ([gesture state] != UIGestureRecognizerStateBegan &&
+	    [gesture state] != UIGestureRecognizerStateChanged)
 		return;
 
-	CGPoint position = [self currentCursorViewPosition];
-	[_session sendInputEvent:[self eventDescriptorForMouseEvent:GetMouseWheelEvent(delta > 0)
-	                                                   position:position]];
+	CGPoint translation = [gesture translationInView:_session_view];
 	[gesture setTranslation:CGPointZero inView:_session_view];
+
+	// same direction convention as before: moving down/right scrolls towards the end
+	CGFloat direction =
+	    [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.invert_scrolling"] ? -1.0f : 1.0f;
+	g_scroll_remainder.y += -translation.y * kWheelUnitsPerPoint * direction;
+	g_scroll_remainder.x += translation.x * kWheelUnitsPerPoint * direction;
+
+	CGPoint position = [self currentCursorViewPosition];
+	int vertical = (int)MAX(-255.0f, MIN(255.0f, g_scroll_remainder.y));
+	int horizontal = (int)MAX(-255.0f, MIN(255.0f, g_scroll_remainder.x));
+
+	// ignore the small sideways drift of a vertical scroll (and vice versa)
+	if (abs(vertical) > 2 * abs(horizontal))
+	{
+		horizontal = 0;
+		g_scroll_remainder.x = 0;
+	}
+	else if (abs(horizontal) > 2 * abs(vertical))
+	{
+		vertical = 0;
+		g_scroll_remainder.y = 0;
+	}
+
+	if (vertical != 0)
+	{
+		[_session sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(PTR_FLAGS_WHEEL,
+		                                                                          vertical)
+		                                                   position:position]];
+		g_scroll_remainder.y -= vertical;
+	}
+	if (horizontal != 0)
+	{
+		[_session
+		    sendInputEvent:[self eventDescriptorForMouseEvent:RDPWheelFlags(PTR_FLAGS_HWHEEL,
+		                                                                    horizontal)
+		                                             position:position]];
+		g_scroll_remainder.x -= horizontal;
+	}
+}
+
+// Trackpad pinch: Ctrl + wheel on the remote side (zoom in browsers, Office, ...)
+- (void)handleTrackpadPinch:(UIPinchGestureRecognizer *)gesture
+{
+	RDPKeyboard *keyboard = [RDPKeyboard getSharedRDPKeyboard];
+	switch ([gesture state])
+	{
+		case UIGestureRecognizerStateBegan:
+		{
+			// keep the local viewport zoom out of it
+			UIPinchGestureRecognizer *local = [_session_scrollview pinchGestureRecognizer];
+			[local setEnabled:NO];
+			[local setEnabled:YES];
+
+			g_pinch_last_scale = 1.0f;
+			g_pinch_remainder = 0.0f;
+			[keyboard sendVirtualKey:VK_LCONTROL up:NO];
+			g_pinch_ctrl_down = YES;
+			break;
+		}
+		case UIGestureRecognizerStateChanged:
+		{
+			CGFloat scale = MAX(0.01f, [gesture scale]);
+			g_pinch_remainder += logf(scale / g_pinch_last_scale) * 600.0f;
+			g_pinch_last_scale = scale;
+
+			int units = (int)MAX(-255.0f, MIN(255.0f, g_pinch_remainder));
+			if (abs(units) >= 30)
+			{
+				[_session sendInputEvent:[self
+				                             eventDescriptorForMouseEvent:RDPWheelFlags(
+				                                                              PTR_FLAGS_WHEEL, units)
+				                                                 position:[self
+				                                                              currentCursorViewPosition]]];
+				g_pinch_remainder -= units;
+			}
+			break;
+		}
+		default:
+			if (g_pinch_ctrl_down)
+				[keyboard sendVirtualKey:VK_LCONTROL up:YES];
+			g_pinch_ctrl_down = NO;
+			break;
+	}
 }
 
 - (void)handleSingle3FingersTap:(UITapGestureRecognizer *)gesture
@@ -1327,6 +1426,10 @@ static BOOL RDPMenuGestureEnabled(void)
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        shouldReceiveTouch:(UITouch *)touch
 {
+	// the trackpad pinch only handles trackpad transform events, never touches
+	if ([[gestureRecognizer name] isEqualToString:kTrackpadPinchName])
+		return NO;
+
 	// the scroll recognizer only handles pointer scroll events, never touches
 	if ([gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]] &&
 	    [(UIPanGestureRecognizer *)gestureRecognizer allowedScrollTypesMask] != 0)
@@ -1343,9 +1446,20 @@ static BOOL RDPMenuGestureEnabled(void)
 	return YES;
 }
 
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveEvent:(UIEvent *)event
+{
+	if ([[gestureRecognizer name] isEqualToString:kTrackpadPinchName])
+		return [event type] == UIEventTypeTransform;
+	return YES;
+}
+
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
     shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer
 {
+	if ([[gestureRecognizer name] isEqualToString:kTrackpadPinchName] ||
+	    [[otherGestureRecognizer name] isEqualToString:kTrackpadPinchName])
+		return YES;
+
 	BOOL panAndHold =
 	    ([gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]] &&
 	     [otherGestureRecognizer isKindOfClass:[UILongPressGestureRecognizer class]]) ||
@@ -1714,6 +1828,17 @@ static BOOL RDPMenuGestureEnabled(void)
 	[menuRecognizer setMinimumPressDuration:(menuDelay > 0.2 ? menuDelay : 3.0)];
 	[menuRecognizer setAllowableMovement:40.0];
 	[_session_scrollview addGestureRecognizer:menuRecognizer];
+
+	// trackpad pinch (transform events only, touch pinches still zoom the viewport)
+	if ([[NSUserDefaults standardUserDefaults] integerForKey:@"ui.trackpad_pinch"] == 0)
+	{
+		UIPinchGestureRecognizer *trackpadPinch = [[[UIPinchGestureRecognizer alloc]
+		    initWithTarget:self
+		            action:@selector(handleTrackpadPinch:)] autorelease];
+		[trackpadPinch setName:kTrackpadPinchName];
+		[trackpadPinch setDelegate:self];
+		[_session_scrollview addGestureRecognizer:trackpadPinch];
+	}
 
 	// Hide the system pointer over the session so only the remote cursor is visible.
 	UIPointerInteraction *pointerInteraction =

@@ -94,5 +94,7 @@
 	<real>3</real>
 	<key>ui.desktop_scale</key>
 	<integer>0</integer>
+	<key>ui.trackpad_pinch</key>
+	<integer>0</integer>
 </dict>
 </plist>
