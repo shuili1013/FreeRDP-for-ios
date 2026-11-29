@@ -39,6 +39,9 @@ static BOOL g_pinch_ctrl_down;
 // mouse / trackpad is read through GameController as relative movement
 static BOOL g_pointer_locked;
 static CGPoint g_locked_scroll_remainder;
+// set once UIKit delivers scroll events while the pointer is locked: then GameController's
+// (range limited) scroll values are not used at all
+static BOOL g_uikit_scroll_while_locked;
 
 static NSString *const kWheelScrollName = @"rdp.wheelScroll";
 
@@ -1284,7 +1287,7 @@ static BOOL RDPMenuGestureEnabled(void)
 - (void)handleScroll:(UIPanGestureRecognizer *)gesture
 {
 	if (g_pointer_locked)
-		return;
+		g_uikit_scroll_while_locked = YES;
 	if ([gesture state] == UIGestureRecognizerStateBegan)
 		g_scroll_remainder = CGPointZero;
 	if ([gesture state] != UIGestureRecognizerStateBegan &&
@@ -1293,6 +1296,8 @@ static BOOL RDPMenuGestureEnabled(void)
 
 	CGPoint translation = [gesture translationInView:_session_view];
 	[gesture setTranslation:CGPointZero inView:_session_view];
+	[self showInputDebug:[NSString stringWithFormat:@"scroll (UIKit) x=%.1f y=%.1f", translation.x,
+	                                                translation.y]];
 
 	// same direction convention as before: moving down/right scrolls towards the end
 	CGFloat direction =
@@ -1337,13 +1342,15 @@ static BOOL RDPMenuGestureEnabled(void)
 - (void)handleWheel:(UIPanGestureRecognizer *)gesture
 {
 	if (g_pointer_locked)
-		return;
+		g_uikit_scroll_while_locked = YES;
 	if ([gesture state] != UIGestureRecognizerStateBegan &&
 	    [gesture state] != UIGestureRecognizerStateChanged)
 		return;
 
 	CGPoint translation = [gesture translationInView:_session_view];
 	[gesture setTranslation:CGPointZero inView:_session_view];
+	[self showInputDebug:[NSString stringWithFormat:@"wheel (UIKit) x=%.1f y=%.1f", translation.x,
+	                                                translation.y]];
 	[self sendWheelNotchesX:(translation.x > 0) - (translation.x < 0)
 	                      y:(translation.y > 0) - (translation.y < 0)];
 }
@@ -1566,6 +1573,12 @@ static BOOL RDPMenuGestureEnabled(void)
 
 - (void)sendLockedScrollX:(float)x y:(float)y
 {
+	[self showInputDebug:[NSString stringWithFormat:@"scroll (GC%@) x=%.3f y=%.3f",
+	                                                g_uikit_scroll_while_locked ? ", ignored" : @"",
+	                                                x, y]];
+	if (g_uikit_scroll_while_locked)
+		return;
+
 	// a notched wheel reports whole steps (1, 2, ...): one Windows notch each;
 	// trackpads and free spinning / thumb wheels report fractions: smooth scrolling
 	BOOL notchedY = fabsf(y) >= 1.0f && fabsf(y - roundf(y)) < 0.001f;
@@ -1610,6 +1623,37 @@ static BOOL RDPMenuGestureEnabled(void)
 		                                             position:position]];
 		g_locked_scroll_remainder.x -= horizontal;
 	}
+}
+
+#pragma mark - Input debug overlay
+
+- (void)showInputDebug:(NSString *)text
+{
+	if (![[NSUserDefaults standardUserDefaults] boolForKey:@"ui.input_debug"])
+		return;
+
+	static const NSInteger kDebugTag = 0x5244;
+	UILabel *label = (UILabel *)[[self view] viewWithTag:kDebugTag];
+	if (!label)
+	{
+		label = [[[UILabel alloc] init] autorelease];
+		[label setTag:kDebugTag];
+		[label setNumberOfLines:0];
+		[label setFont:[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium]];
+		[label setTextColor:[UIColor whiteColor]];
+		[label setBackgroundColor:[UIColor colorWithWhite:0 alpha:0.6]];
+		[label setUserInteractionEnabled:NO];
+		[[self view] addSubview:label];
+	}
+	NSString *previous = [label text] ? [label text] : @"";
+	NSArray *lines = [previous componentsSeparatedByString:@"\n"];
+	if ([lines count] > 5)
+		lines = [lines subarrayWithRange:NSMakeRange(0, 5)];
+	[label setText:[NSString stringWithFormat:@"%@%@\n%@", g_pointer_locked ? @"[locked] " : @"",
+	                                          text, [lines componentsJoinedByString:@"\n"]]];
+	CGSize size = [label sizeThatFits:CGSizeMake(360, 200)];
+	[label setFrame:CGRectMake(12, 40, size.width + 8, size.height)];
+	[[self view] bringSubviewToFront:label];
 }
 
 #pragma mark - System shortcuts

@@ -98,8 +98,10 @@
 	<integer>0</integer>
 	<key>ui.pointer_lock</key>
 	<true/>
-	<key>ui.fn_layer_trigger</key>
-	<integer>0</integer>
+	<key>ui.fn_layer</key>
+	<true/>
+	<key>ui.input_debug</key>
+	<false/>
 	<key>ui.pointer_speed</key>
 	<real>1.6</real>
 	<key>ui.pointer_acceleration</key>

@@ -461,21 +461,15 @@ static int VKFromHIDUsage(UIKeyboardHIDUsage usage)
 	return _hardwareKeyboardActive;
 }
 
-// Function layer: hold the trigger (Globe, or Control+Option) and press
+// Function layer: hold Control+Option and press
 //   1 ... 0 - =   ->  F1 ... F12
 //   `             ->  Esc
 //   Backspace     ->  Delete
 //   arrows        ->  Home / End / Page Up / Page Down
 //   P             ->  Print Screen
+//   Space         ->  Win + Space (switch input method)
 // because the Magic Keyboard has no usable Esc / F-key row on iPadOS.
-static BOOL g_globe_down;
 static NSMutableDictionary<NSNumber *, NSNumber *> *g_layer_keys_down;
-
-static BOOL IsModifierUsage(UIKeyboardHIDUsage usage)
-{
-	return usage >= UIKeyboardHIDUsageKeyboardLeftControl &&
-	       usage <= UIKeyboardHIDUsageKeyboardRightGUI;
-}
 
 static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 {
@@ -510,8 +504,7 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 
 - (void)handlePresses:(NSSet<UIPress *> *)presses up:(BOOL)up
 {
-	// 0 = Globe, 1 = Control + Option, 2 = off
-	NSInteger trigger = [[NSUserDefaults standardUserDefaults] integerForKey:@"ui.fn_layer_trigger"];
+	BOOL layerEnabled = [[NSUserDefaults standardUserDefaults] boolForKey:@"ui.fn_layer"];
 	RDPKeyboard *keyboard = [RDPKeyboard getSharedRDPKeyboard];
 	if (!g_layer_keys_down)
 		g_layer_keys_down = [[NSMutableDictionary alloc] init];
@@ -525,12 +518,6 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 		NSNumber *code = [NSNumber numberWithInteger:key.keyCode];
 		int vk = VKFromHIDUsage(key.keyCode);
 
-		// a key without a Windows equivalent and without text is most likely Globe / fn
-		if (vk == 0 && !IsModifierUsage(key.keyCode) && [[key characters] length] == 0)
-		{
-			g_globe_down = !up;
-			continue;
-		}
 
 		// release whatever the press mapped to, even if the trigger was let go first
 		if (up && [g_layer_keys_down objectForKey:code])
@@ -542,35 +529,29 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 
 		UIKeyModifierFlags flags = key.modifierFlags;
 		BOOL ctrlOption = (flags & UIKeyModifierControl) && (flags & UIKeyModifierAlternate);
-		BOOL layer = (trigger == 0 && g_globe_down) || (trigger == 1 && ctrlOption);
-		// trigger + Cmd + Space -> Win + Space (switch input method; Cmd+Space is Spotlight)
-		if (!up && layer && key.keyCode == UIKeyboardHIDUsageKeyboardSpacebar &&
-		    (flags & UIKeyModifierCommand))
+		BOOL layer = layerEnabled && ctrlOption;
+		// Control + Option + Space -> Win + Space (switch input method; Cmd+Space is Spotlight)
+		if (!up && layer && key.keyCode == UIKeyboardHIDUsageKeyboardSpacebar)
 		{
-			if (trigger == 1)
-			{
-				[keyboard sendVirtualKey:VK_LCONTROL up:YES];
-				[keyboard sendVirtualKey:(VK_RCONTROL | KBDEXT) up:YES];
-				[keyboard sendVirtualKey:VK_LMENU up:YES];
-				[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
-			}
+			[keyboard sendVirtualKey:VK_LCONTROL up:YES];
+			[keyboard sendVirtualKey:(VK_RCONTROL | KBDEXT) up:YES];
+			[keyboard sendVirtualKey:VK_LMENU up:YES];
+			[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
 			[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:NO];
 			[keyboard sendVirtualKey:VK_SPACE up:NO];
-			[g_layer_keys_down setObject:[NSNumber numberWithInt:VK_SPACE] forKey:code];
+			[keyboard sendVirtualKey:VK_SPACE up:YES];
+			[keyboard sendVirtualKey:(VK_LWIN | KBDEXT) up:YES];
 			continue;
 		}
 
 		int layerVK = (!up && layer) ? LayerVKFromHIDUsage(key.keyCode) : 0;
 		if (layerVK != 0)
 		{
-			if (trigger == 1)
-			{
-				// Control and Option already went to Windows; take them back first
-				[keyboard sendVirtualKey:VK_LCONTROL up:YES];
-				[keyboard sendVirtualKey:(VK_RCONTROL | KBDEXT) up:YES];
-				[keyboard sendVirtualKey:VK_LMENU up:YES];
-				[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
-			}
+			// Control and Option already went to Windows; take them back first
+			[keyboard sendVirtualKey:VK_LCONTROL up:YES];
+			[keyboard sendVirtualKey:(VK_RCONTROL | KBDEXT) up:YES];
+			[keyboard sendVirtualKey:VK_LMENU up:YES];
+			[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
 			[keyboard sendVirtualKey:layerVK up:NO];
 			[g_layer_keys_down setObject:[NSNumber numberWithInt:layerVK] forKey:code];
 			continue;

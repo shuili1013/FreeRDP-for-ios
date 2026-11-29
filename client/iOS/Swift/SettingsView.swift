@@ -19,7 +19,8 @@ struct SettingsView: View {
 	@AppStorage("ui.desktop_scale") private var desktopScale = 0
 	@AppStorage("ui.trackpad_pinch") private var trackpadPinch = 0
 	@AppStorage("ui.pointer_lock") private var pointerLock = true
-	@AppStorage("ui.fn_layer_trigger") private var fnLayerTrigger = 0
+	@AppStorage("ui.fn_layer") private var fnLayer = true
+	@AppStorage("ui.input_debug") private var inputDebug = false
 	@AppStorage("ui.pointer_speed") private var pointerSpeed = 1.6
 	@AppStorage("ui.pointer_acceleration") private var pointerAcceleration = true
 	@AppStorage("ui.wheel_speed") private var wheelSpeed = 1.0
@@ -117,12 +118,11 @@ struct SettingsView: View {
 				}
 
 				Section {
-					Picker(selection: $fnLayerTrigger) {
-						Text("地球鍵").tag(0)
-						Text("Control＋Option").tag(1)
-						Text("關閉").tag(2)
-					} label: {
-						Label("功能鍵觸發鍵", systemImage: "globe")
+					Toggle(isOn: $fnLayer) {
+						Label("Control＋Option 功能鍵", systemImage: "command")
+					}
+					Toggle(isOn: $inputDebug) {
+						Label("顯示輸入除錯資訊", systemImage: "ladybug")
 					}
 					NavigationLink {
 						KeyTesterView()
@@ -132,7 +132,7 @@ struct SettingsView: View {
 				} header: {
 					Text("鍵盤")
 				} footer: {
-					Text("按住觸發鍵再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen，⌘＋空白鍵送出 Win＋空白鍵（切換輸入法）。如果地球鍵沒有反應，代表 iPadOS 沒有把它交給 App，請改用 Control＋Option；可以用「按鍵測試」查看每個按鍵是否有傳進來。")
+					Text("按住 Control＋Option 再按：1–0、-、= 送出 F1–F12，` 送出 Esc，刪除鍵送出 Delete，方向鍵送出 Home／End／Page Up／Page Down，P 送出 Print Screen，空白鍵送出 Win＋空白鍵（切換輸入法）。")
 				}
 
 				Section {
