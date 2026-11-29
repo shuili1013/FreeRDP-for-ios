@@ -84,6 +84,7 @@ include_directories(SYSTEM ${IOS_CLIENT_FREERDP_DIR})
 include_directories(SYSTEM ${IOS_CLIENT_MISC_DIR})
 include_directories(SYSTEM ${IOS_CLIENT_MODELS_DIR})
 include_directories(SYSTEM ${IOS_CLIENT_VIEWS_DIR})
+include_directories(SYSTEM ${IOS_CLIENT_DIR}/Swift)
 
 # Dependencies
 include(ExternalDeps)
@@ -187,7 +188,17 @@ set(SRCS
 )
 
 # SwiftUI user interface
-set(IOS_CLIENT_SWIFT_SRCS Swift/CredentialVault.swift Swift/SessionPrompts.swift)
+set(IOS_CLIENT_SWIFT_SRCS
+    Swift/AppUI.swift
+    Swift/BookmarkEditorView.swift
+    Swift/BookmarkStore.swift
+    Swift/ConnectionsView.swift
+    Swift/CredentialVault.swift
+    Swift/SessionPrompts.swift
+    Swift/SettingsView.swift
+    Swift/RDPAppBridge.h
+    Swift/RDPAppBridge.m
+)
 list(APPEND SRCS ${IOS_CLIENT_SWIFT_SRCS})
 
 # add resources

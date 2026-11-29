@@ -39,6 +39,24 @@ final class CredentialVault: NSObject {
 		return status == errSecSuccess || status == errSecInteractionNotAllowed
 	}
 
+	/// Keys of all saved credentials (reading the list needs no authentication).
+	@objc static func allKeys() -> [String] {
+		let context = LAContext()
+		context.interactionNotAllowed = true
+		let query: [String: Any] = [
+			kSecClass as String: kSecClassGenericPassword,
+			kSecAttrService as String: service,
+			kSecMatchLimit as String: kSecMatchLimitAll,
+			kSecReturnAttributes as String: true,
+			kSecUseAuthenticationContext as String: context,
+		]
+		var items: CFTypeRef?
+		guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess,
+		      let list = items as? [[String: Any]]
+		else { return [] }
+		return list.compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
+	}
+
 	/// Human readable name of the authentication method the device will use.
 	@objc static var biometryName: String {
 		let context = LAContext()

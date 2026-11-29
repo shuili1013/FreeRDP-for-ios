@@ -1,0 +1,130 @@
+/*
+ SwiftUI application settings and about page.
+
+ This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ If a copy of the MPL was not distributed with this file, You can obtain one at
+ http://mozilla.org/MPL/2.0/.
+ */
+
+import SwiftUI
+
+@available(iOS 16.0, *)
+struct SettingsView: View {
+	@ObservedObject var store: BookmarkStore
+
+	@AppStorage("ui.swap_mouse_buttons") private var swapMouseButtons = false
+	@AppStorage("ui.invert_scrolling") private var invertScrolling = false
+	@AppStorage("ui.avoid_screen_edges") private var avoidScreenEdges = true
+	@AppStorage("security.accept_certificates") private var acceptCertificates = false
+
+	@State private var savedLogins: [String] = []
+	@State private var certificateMessage: String?
+	@State private var confirmClearLogins = false
+
+	private var appVersion: String {
+		let info = Bundle.main.infoDictionary
+		return (info?["CFBundleShortVersionString"] as? String) ?? "-"
+	}
+
+	var body: some View {
+		NavigationStack {
+			Form {
+				Section {
+					Toggle(isOn: $swapMouseButtons) {
+						Label("對調滑鼠左右鍵", systemImage: "computermouse")
+					}
+					Toggle(isOn: $invertScrolling) {
+						Label("反向捲動", systemImage: "arrow.up.arrow.down")
+					}
+					if UIDevice.current.userInterfaceIdiom == .phone {
+						Toggle(isOn: $avoidScreenEdges) {
+							Label("避開螢幕邊緣", systemImage: "iphone.gen3")
+						}
+					}
+				} header: {
+					Text("操作")
+				}
+
+				Section {
+					if savedLogins.isEmpty {
+						Text("目前沒有儲存的登入資訊")
+							.foregroundStyle(.secondary)
+					} else {
+						ForEach(savedLogins, id: \.self) { key in
+							Label(Self.describe(key), systemImage: "faceid")
+						}
+						.onDelete { offsets in
+							for index in offsets { CredentialVault.delete(forKey: savedLogins[index]) }
+							reloadLogins()
+						}
+						Button("全部清除", role: .destructive) { confirmClearLogins = true }
+					}
+				} header: {
+					Text("\(CredentialVault.biometryName) 登入")
+				} footer: {
+					Text("連線時勾選「記住帳號密碼」的電腦會出現在這裡。資料只存在這台裝置的鑰匙圈。往左滑可以刪除。")
+				}
+
+				Section {
+					Toggle(isOn: $acceptCertificates) {
+						Label("接受所有伺服器憑證", systemImage: "checkmark.shield")
+					}
+					Button {
+						certificateMessage = RDPAppBridge.clearCertificateCache()
+							? "憑證快取已清除。" : "清除憑證快取時發生錯誤。"
+					} label: {
+						Label("清除憑證快取", systemImage: "trash")
+					}
+				} header: {
+					Text("安全性")
+				} footer: {
+					Text("開啟「接受所有伺服器憑證」後不會再提醒你憑證有問題，只建議在信任的網路使用。")
+				}
+
+				Section {
+					LabeledContent("版本", value: appVersion)
+					LabeledContent("FreeRDP", value: RDPAppBridge.freerdpVersion())
+					Link(destination: URL(string: "https://github.com/FreeRDP/FreeRDP")!) {
+						Label("FreeRDP 專案網站", systemImage: "safari")
+					}
+					Link(destination: URL(string: "https://github.com/shuili1013/FreeRDP-for-ios")!) {
+						Label("這個版本的原始碼", systemImage: "chevron.left.forwardslash.chevron.right")
+					}
+				} header: {
+					Text("關於")
+				} footer: {
+					Text("FreeRDP 以 Apache License 2.0 授權，iOS 用戶端部分以 MPL 2.0 授權。")
+				}
+			}
+			.navigationTitle("設定")
+			.onAppear(perform: reloadLogins)
+			.onReceive(store.$credentialsRevision) { _ in reloadLogins() }
+			.alert("憑證快取", isPresented: certificateAlertBinding) {
+				Button("好", role: .cancel) { certificateMessage = nil }
+			} message: {
+				Text(certificateMessage ?? "")
+			}
+			.confirmationDialog("清除所有已儲存的登入？", isPresented: $confirmClearLogins,
+			                    titleVisibility: .visible) {
+				Button("全部清除", role: .destructive) {
+					savedLogins.forEach { CredentialVault.delete(forKey: $0) }
+					reloadLogins()
+				}
+			}
+		}
+	}
+
+	private var certificateAlertBinding: Binding<Bool> {
+		Binding(get: { certificateMessage != nil }, set: { if !$0 { certificateMessage = nil } })
+	}
+
+	private func reloadLogins() {
+		savedLogins = CredentialVault.allKeys()
+	}
+
+	static func describe(_ key: String) -> String {
+		if key.hasPrefix("rdp:") { return String(key.dropFirst(4)) }
+		if key.hasPrefix("gw:") { return "閘道 " + String(key.dropFirst(3)) }
+		return key
+	}
+}

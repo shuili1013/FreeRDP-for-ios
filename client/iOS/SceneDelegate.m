@@ -14,6 +14,7 @@
 #import "BookmarkListController.h"
 #import "AppSettingsController.h"
 #import "MainTabBarController.h"
+#import "iFreeRDP-Swift.h"
 
 @implementation SceneDelegate
 
@@ -28,6 +29,14 @@
 
 	UIWindowScene *windowScene = (UIWindowScene *)scene;
 	_window = [[UIWindow alloc] initWithWindowScene:windowScene];
+
+	if (@available(iOS 16.0, *))
+	{
+		// SwiftUI interface
+		[_window setRootViewController:[RDPAppUI makeRootController]];
+		[_window makeKeyAndVisible];
+		return;
+	}
 
 	MainTabBarController *tabBarController = [[[MainTabBarController alloc] init] autorelease];
 
