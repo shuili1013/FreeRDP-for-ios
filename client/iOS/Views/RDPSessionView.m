@@ -471,6 +471,59 @@ static int VKFromHIDUsage(UIKeyboardHIDUsage usage)
 // because the Magic Keyboard has no usable Esc / F-key row on iPadOS.
 static NSMutableDictionary<NSNumber *, NSNumber *> *g_layer_keys_down;
 
+// Key repeat: iPadOS reports a held key once, but Remote Desktop expects the client to repeat
+// the key down while it is held (like a PC keyboard does).
+static const NSTimeInterval kKeyRepeatDelay = 0.45;
+static const NSTimeInterval kKeyRepeatInterval = 1.0 / 30.0;
+static NSTimer *g_repeat_timer;
+static NSInteger g_repeat_keycode = -1;
+
+static void RDPStopKeyRepeat(void)
+{
+	[g_repeat_timer invalidate];
+	[g_repeat_timer release];
+	g_repeat_timer = nil;
+	g_repeat_keycode = -1;
+}
+
+static BOOL RDPIsRepeatableUsage(UIKeyboardHIDUsage usage)
+{
+	if (usage >= UIKeyboardHIDUsageKeyboardLeftControl &&
+	    usage <= UIKeyboardHIDUsageKeyboardRightGUI)
+		return NO; // modifiers
+	switch (usage)
+	{
+		case UIKeyboardHIDUsageKeyboardCapsLock:
+		case UIKeyboardHIDUsageKeyboardEscape:
+		case UIKeyboardHIDUsageKeyboardPrintScreen:
+			return NO;
+		default:
+			return YES;
+	}
+}
+
+static void RDPStartKeyRepeat(NSInteger keyCode, int vk)
+{
+	RDPStopKeyRepeat();
+	g_repeat_keycode = keyCode;
+	g_repeat_timer = [[NSTimer
+	    scheduledTimerWithTimeInterval:kKeyRepeatDelay
+	                           repeats:NO
+	                             block:^(NSTimer *timer) {
+		                             if (g_repeat_keycode != keyCode)
+			                             return;
+		                             [g_repeat_timer release];
+		                             g_repeat_timer = [[NSTimer
+		                                 scheduledTimerWithTimeInterval:kKeyRepeatInterval
+		                                                        repeats:YES
+		                                                          block:^(NSTimer *t) {
+			                                                          [[RDPKeyboard getSharedRDPKeyboard]
+			                                                              sendVirtualKey:vk
+			                                                                          up:NO];
+		                                                          }] retain];
+	                             }] retain];
+}
+
 static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 {
 	if (usage >= UIKeyboardHIDUsageKeyboard1 && usage <= UIKeyboardHIDUsageKeyboard9)
@@ -519,6 +572,9 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 		int vk = VKFromHIDUsage(key.keyCode);
 
 
+		if (up && key.keyCode == g_repeat_keycode)
+			RDPStopKeyRepeat();
+
 		// release whatever the press mapped to, even if the trigger was let go first
 		if (up && [g_layer_keys_down objectForKey:code])
 		{
@@ -554,11 +610,17 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 			[keyboard sendVirtualKey:(VK_RMENU | KBDEXT) up:YES];
 			[keyboard sendVirtualKey:layerVK up:NO];
 			[g_layer_keys_down setObject:[NSNumber numberWithInt:layerVK] forKey:code];
+			if (layerVK != (VK_SNAPSHOT | KBDEXT) && layerVK != VK_ESCAPE)
+				RDPStartKeyRepeat(key.keyCode, layerVK);
 			continue;
 		}
 
 		if (vk != 0)
+		{
 			[keyboard sendVirtualKey:vk up:up];
+			if (!up && RDPIsRepeatableUsage(key.keyCode))
+				RDPStartKeyRepeat(key.keyCode, vk);
+		}
 	}
 }
 
@@ -568,6 +630,21 @@ static int LayerVKFromHIDUsage(UIKeyboardHIDUsage usage)
 		[self handlePresses:presses up:NO];
 	else
 		[super pressesBegan:presses withEvent:event];
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+{
+	RDPStopKeyRepeat();
+	// release the keys on the remote side too, so nothing stays stuck
+	if (_hardwareKeyboardActive)
+		[self handlePresses:presses up:YES];
+	else
+		[super pressesCancelled:presses withEvent:event];
+}
+
+- (void)stopKeyRepeat
+{
+	RDPStopKeyRepeat();
 }
 
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event

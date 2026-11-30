@@ -28,5 +28,7 @@
 - (void)showRemoteCursor;
 - (void)hideRemoteCursor;
 - (void)setDefaultRemoteCursor;
+// stops repeating a held hardware key (e.g. when the session view goes away)
+- (void)stopKeyRepeat;
 
 @end

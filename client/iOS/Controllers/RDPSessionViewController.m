@@ -403,6 +403,7 @@ static BOOL RDPMenuGestureEnabled(void)
 	// reset all modifier keys on rdp keyboard
 	[[RDPKeyboard getSharedRDPKeyboard] reset];
 	[self detachMice];
+	[_session_view stopKeyRepeat];
 	[NSObject cancelPreviousPerformRequestsWithTarget:self
 	                                         selector:@selector(flushPendingTap)
 	                                           object:nil];
